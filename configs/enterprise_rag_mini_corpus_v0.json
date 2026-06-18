@@ -1,0 +1,19 @@
+{
+  "schema_version": "enterprise_rag_mini_corpus_config_v0",
+  "corpus_name": "enterprise_rag_mini_corpus_v0",
+  "question_selection_path": "outputs/enterprise_rag/confluence_questions_v0.jsonl",
+  "source_type": "confluence",
+  "distractor_count": 50,
+  "source_archives": [
+    {
+      "path": "data/raw/enterprise_rag/release_v1.0.0/confluence_slice_0001.zip",
+      "url": "https://github.com/onyx-dot-app/EnterpriseRAG-Bench/releases/download/v1.0.0/confluence_slice_0001.zip"
+    },
+    {
+      "path": "data/raw/enterprise_rag/release_v1.0.0/confluence_slice_0002.zip",
+      "url": "https://github.com/onyx-dot-app/EnterpriseRAG-Bench/releases/download/v1.0.0/confluence_slice_0002.zip"
+    }
+  ],
+  "raw_output_dir": "data/raw/enterprise_rag/mini_corpus_v0/confluence",
+  "manifest_output_path": "outputs/enterprise_rag/mini_corpus_v0/manifest.jsonl"
+}

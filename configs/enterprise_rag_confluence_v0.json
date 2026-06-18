@@ -1,0 +1,56 @@
+{
+  "schema_version": "enterprise_rag_question_selection_v0",
+  "dataset": {
+    "name": "onyx-dot-app/EnterpriseRAG-Bench",
+    "config": "questions",
+    "split": "test"
+  },
+  "selection_name": "enterprise_rag_confluence_v0",
+  "created_at": "2026-06-17",
+  "target_question_count": 25,
+  "source_type": "confluence",
+  "allowed_question_types": [
+    "basic",
+    "semantic",
+    "intra_document_reasoning"
+  ],
+  "excluded_question_types": [
+    "high_level",
+    "info_not_found",
+    "conflicting_info",
+    "completeness"
+  ],
+  "requirements": {
+    "expected_doc_ids": "non_empty",
+    "source_types": "exactly_confluence",
+    "gold_doc_count": 1
+  },
+  "selection_policy": "Prefer simple Confluence-only questions with one expected document. Use a balanced v0 set: 10 basic, 13 semantic, and all 2 available intra-document reasoning questions.",
+  "selected_question_ids": [
+    "qst_0011",
+    "qst_0013",
+    "qst_0016",
+    "qst_0021",
+    "qst_0022",
+    "qst_0023",
+    "qst_0025",
+    "qst_0031",
+    "qst_0035",
+    "qst_0040",
+    "qst_0183",
+    "qst_0190",
+    "qst_0197",
+    "qst_0210",
+    "qst_0216",
+    "qst_0221",
+    "qst_0222",
+    "qst_0234",
+    "qst_0236",
+    "qst_0248",
+    "qst_0252",
+    "qst_0259",
+    "qst_0270",
+    "qst_0327",
+    "qst_0338"
+  ]
+}

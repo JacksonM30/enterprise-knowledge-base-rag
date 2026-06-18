@@ -1,0 +1,24 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+.env
+.env.*
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Generated outputs and caches
+outputs/
+artifacts/
+runs/
+*.log
+*.pdf
+
+# Large local datasets or indexes
+data/raw/
+data/cache/
+indexes/
+*.faiss
+
+# Local repo maps generated for navigation
+docs/code-map/
