@@ -10,7 +10,6 @@ from enterprise_rag.retrieval.types import Passage
 
 
 CHUNK_METADATA_FIELDS = (
-    "chunk_id",
     "doc_id",
     "source_type",
     "source_path",
@@ -42,7 +41,7 @@ def load_chunk_passages(path: Path) -> list[Passage]:
 
 
 def passage_from_chunk_record(record: dict[str, Any]) -> Passage:
-    """Convert one chunk record without dropping source or chunk metadata."""
+    """Convert one chunk record with Passage.id as the canonical chunk ID."""
     metadata = dict(record.get("metadata") or {})
     metadata.update(
         {

@@ -43,6 +43,7 @@ class PassageAdapterTests(unittest.TestCase):
         passage = passage_from_chunk_record(_chunk_record())
 
         self.assertEqual(passage.id, "doc_1::chunk_0002")
+        self.assertNotIn("chunk_id", passage.metadata)
         self.assertEqual(passage.title, "Rollback Procedure")
         self.assertEqual(passage.metadata["doc_id"], "doc_1")
         self.assertEqual(passage.metadata["source_path"], "data/raw/doc_1.txt")

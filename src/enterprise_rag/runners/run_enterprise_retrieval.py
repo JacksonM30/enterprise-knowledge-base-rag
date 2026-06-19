@@ -1,0 +1,321 @@
+"""Run inspectable retrieval baselines over EnterpriseRAG chunks."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from time import perf_counter
+from typing import Any
+
+from langchain_core.embeddings import Embeddings
+
+from enterprise_rag.corpus.enterprise_rag import load_selected_questions
+from enterprise_rag.evaluation.comparison import compare_retrieval_runs
+from enterprise_rag.evaluation.retrieval import (
+    DEFAULT_RECALL_KS,
+    aggregate_retrieval_records,
+    document_retrieval_metrics,
+)
+from enterprise_rag.model_clients.embeddings import get_embedding_model
+from enterprise_rag.model_clients.providers import DASHSCOPE_OPENAI_BASE_URL
+from enterprise_rag.retrieval.base import Retriever
+from enterprise_rag.retrieval.bm25 import BM25Retriever
+from enterprise_rag.retrieval.dense import DenseRetriever
+from enterprise_rag.retrieval.embedding_cache import EmbeddingCacheSpec
+from enterprise_rag.retrieval.passages import load_chunk_passages
+from enterprise_rag.retrieval.types import Passage
+from enterprise_rag.runners.artifacts import PROJECT_ROOT, retrieval_record, resolve_path
+
+
+DEFAULT_QUESTIONS_PATH = (
+    PROJECT_ROOT / "outputs/enterprise_rag/confluence_questions_v0.jsonl"
+)
+DEFAULT_CHUNKS_PATH = (
+    PROJECT_ROOT / "outputs/enterprise_rag/mini_corpus_v0/chunks.jsonl"
+)
+DEFAULT_BM25_OUTPUT_DIR = PROJECT_ROOT / "outputs/enterprise_rag/retrieval/bm25_v0"
+DEFAULT_DENSE_OUTPUT_DIR = (
+    PROJECT_ROOT
+    / "outputs/enterprise_rag/retrieval/dense_text_embedding_v4_d1024_v0"
+)
+DEFAULT_EMBEDDING_CACHE_DIR = PROJECT_ROOT / "outputs/enterprise_rag/embedding_cache"
+DEFAULT_EMBEDDING_MODEL = "text-embedding-v4"
+DEFAULT_EMBEDDING_DIMENSIONS = 1024
+SCHEMA_VERSION = "enterprise_retrieval_v0"
+
+
+def run_enterprise_retrieval(
+    *,
+    questions_path: Path,
+    chunks_path: Path,
+    output_dir: Path,
+    retriever_name: str = "bm25",
+    top_k: int = 10,
+    print_summary: bool = True,
+    embedding_model_name: str = DEFAULT_EMBEDDING_MODEL,
+    embedding_dimensions: int = DEFAULT_EMBEDDING_DIMENSIONS,
+    embedding_cache_dir: Path = DEFAULT_EMBEDDING_CACHE_DIR,
+    embedding_model: Embeddings | None = None,
+) -> tuple[Path, Path]:
+    """Run one retrieval baseline and write per-question and summary artifacts."""
+    if top_k < max(DEFAULT_RECALL_KS):
+        raise ValueError(f"top_k must be at least {max(DEFAULT_RECALL_KS)}")
+
+    questions = load_selected_questions(questions_path)
+    passages = load_chunk_passages(chunks_path)
+    _validate_expected_documents(questions, passages)
+
+    index_started = perf_counter()
+    retriever = _build_retriever(
+        retriever_name,
+        passages,
+        top_k=top_k,
+        embedding_model_name=embedding_model_name,
+        embedding_dimensions=embedding_dimensions,
+        embedding_cache_dir=embedding_cache_dir,
+        embedding_model=embedding_model,
+    )
+    index_build_latency_ms = (perf_counter() - index_started) * 1000
+
+    run_metadata = _run_metadata(
+        retriever,
+        retriever_name=retriever_name,
+        top_k=top_k,
+        embedding_cache_dir=embedding_cache_dir,
+    )
+    records = [
+        _retrieve_question(
+            question,
+            retriever=retriever,
+            run_metadata=run_metadata,
+        )
+        for question in questions
+    ]
+    summary = aggregate_retrieval_records(records)
+    summary.update(
+        run_metadata
+        | {
+            "schema_version": SCHEMA_VERSION,
+            "question_count": len(questions),
+            "passage_count": len(passages),
+            "index_build_latency_ms": index_build_latency_ms,
+            "questions_path": _display_path(questions_path),
+            "chunks_path": _display_path(chunks_path),
+        }
+    )
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    results_path = output_dir / "results.jsonl"
+    summary_path = output_dir / "summary.json"
+    with results_path.open("w", encoding="utf-8") as handle:
+        for record in records:
+            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+    summary_path.write_text(
+        json.dumps(summary, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    if print_summary:
+        print(json.dumps(summary, ensure_ascii=False, indent=2, sort_keys=True))
+    return results_path, summary_path
+
+
+def _retrieve_question(
+    question: dict[str, Any],
+    *,
+    retriever: Retriever,
+    run_metadata: dict[str, Any],
+) -> dict[str, Any]:
+    question_record = {
+        "id": str(question["question_id"]),
+        "text": str(question["question"]),
+        "type": str(question.get("question_type") or "unknown"),
+        "expected_doc_ids": [
+            str(doc_id) for doc_id in question.get("expected_doc_ids") or []
+        ],
+        "gold_answer": question.get("gold_answer"),
+        "source_types": list(question.get("source_types") or []),
+    }
+    started = perf_counter()
+    try:
+        results = retriever.retrieve(
+            question_record["text"],
+            top_k=int(run_metadata["top_k"]),
+        )
+        latency_ms = (perf_counter() - started) * 1000
+        retrieved_doc_ids = [
+            str(result.passage.metadata["doc_id"]) for result in results
+        ]
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "question": question_record,
+            "run": dict(run_metadata),
+            "retrieved_passages": [retrieval_record(result) for result in results],
+            "retrieved_doc_ids": retrieved_doc_ids,
+            "retrieved_unique_doc_ids": list(dict.fromkeys(retrieved_doc_ids)),
+            "metrics": document_retrieval_metrics(
+                retrieved_doc_ids,
+                question_record["expected_doc_ids"],
+            ),
+            "latency_ms": latency_ms,
+            "error": None,
+        }
+    except Exception as exc:
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "question": question_record,
+            "run": dict(run_metadata),
+            "retrieved_passages": [],
+            "retrieved_doc_ids": [],
+            "retrieved_unique_doc_ids": [],
+            "metrics": None,
+            "latency_ms": (perf_counter() - started) * 1000,
+            "error": {
+                "type": type(exc).__name__,
+                "message": str(exc),
+            },
+        }
+
+
+def _build_retriever(
+    name: str,
+    passages: list[Passage],
+    *,
+    top_k: int,
+    embedding_model_name: str,
+    embedding_dimensions: int,
+    embedding_cache_dir: Path,
+    embedding_model: Embeddings | None,
+) -> Retriever:
+    if name == "bm25":
+        return BM25Retriever(passages, top_k=top_k)
+    if name == "dense":
+        model = embedding_model or get_embedding_model(
+            provider="dashscope",
+            model=embedding_model_name,
+            dimensions=embedding_dimensions,
+        )
+        return DenseRetriever(
+            passages,
+            embedding_model=model,
+            embedding_cache_dir=embedding_cache_dir,
+            embedding_cache_spec=EmbeddingCacheSpec(
+                namespace="enterprise_rag_mini_corpus_v0",
+                provider="dashscope",
+                model=embedding_model_name,
+                dimensions=embedding_dimensions,
+                base_url=DASHSCOPE_OPENAI_BASE_URL,
+            ),
+            top_k=top_k,
+        )
+    raise ValueError(f"Unsupported retrieval baseline: {name}")
+
+
+def _run_metadata(
+    retriever: Retriever,
+    *,
+    retriever_name: str,
+    top_k: int,
+    embedding_cache_dir: Path,
+) -> dict[str, Any]:
+    metadata: dict[str, Any] = {
+        "retriever": retriever_name,
+        "top_k": top_k,
+    }
+    if isinstance(retriever, DenseRetriever):
+        metadata.update(retriever.cache_info.as_run_metadata())
+        cache_path = metadata.get("embedding_cache_path")
+        if cache_path is not None:
+            metadata["embedding_cache_path"] = _display_path(Path(cache_path))
+        metadata["embedding_cache_dir"] = _display_path(embedding_cache_dir)
+    return metadata
+
+
+def _validate_expected_documents(
+    questions: list[dict[str, Any]],
+    passages: list[Passage],
+) -> None:
+    corpus_doc_ids = {str(passage.metadata["doc_id"]) for passage in passages}
+    missing_by_question: dict[str, list[str]] = {}
+    for question in questions:
+        expected = [str(doc_id) for doc_id in question.get("expected_doc_ids") or []]
+        if not expected:
+            raise ValueError(
+                f"Question {question.get('question_id')} has no expected_doc_ids"
+            )
+        missing = sorted(set(expected) - corpus_doc_ids)
+        if missing:
+            missing_by_question[str(question["question_id"])] = missing
+    if missing_by_question:
+        raise ValueError(
+            "Expected documents are missing from the chunk corpus: "
+            + json.dumps(missing_by_question, sort_keys=True)
+        )
+
+
+def _display_path(path: Path) -> str:
+    try:
+        return path.resolve().relative_to(PROJECT_ROOT.resolve()).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def _main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Run an EnterpriseRAG retrieval baseline."
+    )
+    parser.add_argument("--questions", type=Path, default=DEFAULT_QUESTIONS_PATH)
+    parser.add_argument("--chunks", type=Path, default=DEFAULT_CHUNKS_PATH)
+    parser.add_argument("--output-dir", type=Path)
+    parser.add_argument("--retriever", choices=["bm25", "dense"], default="bm25")
+    parser.add_argument("--top-k", type=int, default=10)
+    parser.add_argument("--embedding-model", default=DEFAULT_EMBEDDING_MODEL)
+    parser.add_argument(
+        "--embedding-dimensions",
+        type=int,
+        default=DEFAULT_EMBEDDING_DIMENSIONS,
+    )
+    parser.add_argument(
+        "--embedding-cache-dir",
+        type=Path,
+        default=DEFAULT_EMBEDDING_CACHE_DIR,
+    )
+    parser.add_argument(
+        "--compare-bm25",
+        action="store_true",
+        help="Write comparison_vs_bm25.json after a dense run.",
+    )
+    args = parser.parse_args()
+    output_dir = args.output_dir
+    if output_dir is None:
+        output_dir = (
+            DEFAULT_BM25_OUTPUT_DIR
+            if args.retriever == "bm25"
+            else DEFAULT_DENSE_OUTPUT_DIR
+        )
+    results_path, summary_path = run_enterprise_retrieval(
+        questions_path=resolve_path(args.questions),
+        chunks_path=resolve_path(args.chunks),
+        output_dir=resolve_path(output_dir),
+        retriever_name=args.retriever,
+        top_k=args.top_k,
+        print_summary=True,
+        embedding_model_name=args.embedding_model,
+        embedding_dimensions=args.embedding_dimensions,
+        embedding_cache_dir=resolve_path(args.embedding_cache_dir),
+    )
+    if args.compare_bm25:
+        if args.retriever != "dense":
+            parser.error("--compare-bm25 requires --retriever dense")
+        comparison = compare_retrieval_runs(
+            baseline_results_path=DEFAULT_BM25_OUTPUT_DIR / "results.jsonl",
+            candidate_results_path=results_path,
+            baseline_summary_path=DEFAULT_BM25_OUTPUT_DIR / "summary.json",
+            candidate_summary_path=summary_path,
+            output_path=resolve_path(output_dir) / "comparison_vs_bm25.json",
+        )
+        print(json.dumps(comparison, ensure_ascii=False, indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    _main()

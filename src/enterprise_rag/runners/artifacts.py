@@ -20,6 +20,7 @@ def retrieval_record(result: RetrievalResult) -> dict[str, Any]:
         "rank": result.rank,
         "score": result.score,
         "passage_id": passage.id,
+        "doc_id": passage.metadata.get("doc_id"),
         "title": passage.title,
         "text": passage.text,
         "metadata": dict(passage.metadata),
