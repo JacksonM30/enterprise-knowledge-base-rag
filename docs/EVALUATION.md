@@ -6,7 +6,7 @@ Evaluation should identify whether failures come from corpus coverage,
 chunking, retrieval, generation, or citations. Every aggregate metric must be
 traceable to inspectable per-question artifacts.
 
-## First Retrieval Evaluation
+## Current Mini Retrieval Evaluation
 
 The selected EnterpriseRAG questions currently provide expected document IDs,
 not gold chunk IDs. The first baseline therefore evaluates:
@@ -20,15 +20,50 @@ not gold chunk IDs. The first baseline therefore evaluates:
 
 Chunk-level recall should not be claimed until chunk labels are reviewed.
 
+The existing schema uses boolean document recall because every mini question
+has exactly one expected document. Task T-015 will replace that overloaded
+name with metrics that also work for multiple gold documents:
+
+- document hit at k;
+- fraction of expected documents recalled at k;
+- whether all expected documents were found at k;
+- first relevant rank and reciprocal rank.
+
+`k` refers to ranked chunks. Repeated chunks from one document do not increase
+document recall.
+
+## V1 Evaluation Stages
+
+The core comparison uses 36 Confluence-only questions with one expected
+document. It selects BM25, Dense, Hybrid, and reranking behavior.
+
+The expanded stage later includes every question in the pinned revision whose
+`source_types` is exactly Confluence. It adds multi-document, constrained,
+project-related, conflicting, completeness, and no-gold behavior where
+available. Mixed-source questions remain outside V1.
+
+All expanded questions receive retrieval artifacts and, after the core answer
+workflow is stable, generated answer artifacts. Results are reported by
+question type and separately from the core set.
+
 ## Answer and Citation Evaluation
 
-After answer generation exists, add:
+After answer generation exists, evaluate all 36 core questions with:
 
 - answer correctness using a reviewed answer or rubric;
 - citation validity: cited IDs exist in retrieved context;
 - citation document hit: cited chunks belong to expected documents;
 - citation support judged manually or with a reviewed rubric;
 - retrieval, reranking, generation, and total latency.
+
+An independent LLM judge provides initial scoring, and the user manually
+reviews every core record. Both scores and disagreements are retained; human
+review is authoritative for reported claims. The judge model and rubric remain
+an open decision.
+
+For the expanded set, automatic evaluation covers all answers. Human review
+covers disagreements and failures plus representative examples from every
+question type.
 
 ## Artifact Direction
 
@@ -70,5 +105,61 @@ complete passage metadata, retrieval score, rank, and retriever metadata.
 - `ambiguous_question`
 - `latency_issue`
 
-Start with the 25 selected questions. Expand toward 50-100 only after artifacts
-are easy to inspect and the labels are trustworthy.
+The 25-question mini set remains an implementation checkpoint. Formal work
+uses the 36-question core set first, then answers and evaluates the complete
+Confluence-only question set from the pinned revision.
+
+## BM25 v0 Baseline
+
+The first local baseline runs BM25 over 1036 chunks from 75 documents:
+
+```text
+R@1   0.60
+R@3   0.76
+R@5   0.76
+R@10  0.88
+MRR   0.6924
+```
+
+Artifacts:
+
+```text
+outputs/enterprise_rag/retrieval/bm25_v0/results.jsonl
+outputs/enterprise_rag/retrieval/bm25_v0/summary.json
+```
+
+The three R@10 misses are semantic questions. Manual inspection found the gold
+content in the corpus but substantial vocabulary differences between query and
+document, motivating a controlled dense retrieval comparison.
+
+## Dense v4 Baseline
+
+The controlled dense comparison uses the same questions, chunks, top-k values,
+and document-level metrics:
+
+```text
+                              BM25      Dense v4
+R@1                           0.60      0.76
+R@3                           0.76      0.92
+R@5                           0.76      0.92
+R@10                          0.88      1.00
+MRR                           0.6924    0.8428
+mean query latency            ~5 ms     ~251 ms
+```
+
+Dense uses DashScope `text-embedding-v4` at 1024 dimensions. Its corpus
+embedding cache is stored under `outputs/enterprise_rag/embedding_cache/`.
+
+Artifacts:
+
+```text
+outputs/enterprise_rag/retrieval/dense_text_embedding_v4_d1024_v0/results.jsonl
+outputs/enterprise_rag/retrieval/dense_text_embedding_v4_d1024_v0/summary.json
+outputs/enterprise_rag/retrieval/dense_text_embedding_v4_d1024_v0/comparison_vs_bm25.json
+```
+
+Dense recovered all three BM25 R@10 misses. It was not uniformly better at
+every rank: `qst_0190` and `qst_0197` moved from the BM25 top 3 to dense ranks 9
+and 8 because semantically similar documents crowded the result list. This
+supports evaluating hybrid retrieval or reranking rather than replacing BM25
+without comparison.

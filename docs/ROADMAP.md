@@ -1,75 +1,149 @@
 # Roadmap
 
-## Current Focus
+## V1 Goal
 
-Build an internship-facing enterprise knowledge-base RAG system around a small,
-inspectable EnterpriseRAG-Bench corpus.
-
-Completed foundation:
-
-- Confluence-first selection of 25 questions.
-- Local corpus with 25 gold documents and 50 distractors.
-- Manifest-based document identity.
-- `chunks.jsonl` with stable chunk IDs and metadata.
-- Generic retrieval DTO plus BM25, dense, hybrid, and reranking components.
-- Removal and external archival of the submitted scientific benchmark project.
-
-Immediate focus:
+Build an internship-facing, end-to-end RAG system over the complete
+EnterpriseRAG-Bench Confluence corpus.
 
 ```text
-chunks.jsonl -> retrieval artifact -> retrieval evaluation
+5,189 Confluence documents
+  -> versioned manifest and chunks
+  -> BM25 / Dense / Hybrid
+  -> selected retriever + Qwen3 reranker
+  -> answers with chunk citations
+  -> retrieval, answer, and citation evaluation
+  -> persistent Chroma index
+  -> read-only FastAPI and portfolio evidence
 ```
 
-## Milestone 1: Retrieval Baseline
+See [CONFLUENCE_V1.md](CONFLUENCE_V1.md) for the complete design and
+[DECISIONS.md](DECISIONS.md) for accepted and open decisions.
 
-- Run BM25 over the complete mini corpus.
-- Add in-memory dense retrieval using the same Passage input.
-- Record question, gold document IDs, retrieved chunks/documents, rank, score,
-  and latency.
-- Calculate document-level recall@k before chunk-level labels exist.
-- Inspect bad cases before tuning chunk size or overlap.
+## Current State
 
-## Milestone 2: Answer and Citation Loop
+The development foundation is complete on a 75-document mini corpus:
 
-- Add a general enterprise QA prompt.
-- Generate answers from retrieved chunks.
-- Require cited chunk IDs copied from retrieved context.
-- Save answer, citations, source chunks, model metadata, and latency.
-- Manually inspect 3-5 examples before larger API runs.
+- raw-text extraction, manifest, and chunk artifacts;
+- stable `Passage` retrieval DTO;
+- BM25 and Dense baselines over 25 questions;
+- Hybrid and reranking components;
+- inspectable retrieval artifacts and embedding cache.
 
-## Milestone 3: Persistence and API
+The mini corpus validates the pipeline but is not the formal V1 evaluation
+corpus. Current work should preserve this checkpoint before expanding scope.
 
-- Add Chroma after the in-memory retrieval artifact works.
-- Persist chunk text, embeddings, and metadata under an ignored index path.
-- Verify index reload without re-embedding the corpus.
-- Add thin FastAPI endpoints for indexing, chat, sources, and evaluation.
+## Phase 1: Foundation Checkpoint
 
-## Milestone 4: Evaluation and Portfolio
+Goal:
+- Commit the current Passage, BM25, Dense, metric, artifact, test, and
+  documentation work as a reproducible checkpoint.
 
-- Freeze a reviewed 50-100 item QA set after the pipeline stabilizes.
-- Track retrieval recall@k, answer correctness, citation validity/hit rate, and
-  latency.
-- Classify bad cases by chunking, retrieval, generation, citation, corpus, or
-  question quality.
-- Add an architecture diagram, demo screenshots, and concise README examples.
+Exit gate:
+- Tests and static checks pass.
+- Existing mini-corpus artifacts remain reproducible and untouched.
 
-## Deferred
+## Phase 2: Mini Retrieval Closure
 
-- Full EnterpriseRAG ingestion.
-- Slack, email, meeting, CRM, PDF, Word, and arbitrary upload sources.
-- Query rewrite, multi-query, and decomposition.
-- Frontend UI.
-- Incremental index synchronization and access-control filtering.
+Goal:
+- Upgrade retrieval metrics for single- and multi-gold questions.
+- Connect Hybrid to the existing runner.
+- Compare BM25, Dense, and Hybrid on the same 25-question mini corpus.
 
-## Decisions
+Exit gate:
+- One artifact schema supports all three retrievers.
+- Fixed and regressed questions are inspectable.
+- Results are described as implementation validation, not final selection.
 
-- Raw `.txt` or `.md` files are the first source of truth.
-- EnterpriseRAG-Bench Confluence is the first public enterprise corpus.
-- `chunks.jsonl` is the handoff between chunking and retrieval.
-- `Passage` is source-agnostic and carries complete chunk metadata.
-- Chroma is the first persistence candidate, but retrieval quality is validated
-  in memory first.
-- Expensive API calls and evaluation claims require explicit inspection.
-- The old scientific RAG project is archived at
-  `../../scientific-rag-evaluation-archive-2026-06-18/` and is not part of this
-  repository's compatibility surface.
+## Phase 3: Formal Confluence Corpus
+
+Goal:
+- Pin EnterpriseRAG-Bench release and question revisions.
+- Select the 36-question core set.
+- Build the complete 5,189-document manifest.
+- Separate title from body and freeze Chunking V1 after a bounded audit.
+- Run full-corpus BM25 before any formal full embedding.
+
+Exit gate:
+- Dataset files and question selection have checksums.
+- All core gold documents exist.
+- No empty or title-only chunks remain.
+- Repeated builds produce stable chunk IDs and hashes.
+- Full-corpus BM25 artifacts and bad cases are available.
+
+## Phase 4: Embedding Contract and Persistence
+
+Goal:
+- Resolve the formal embedding input contract.
+- Implement and validate resumable Chroma persistence with fake embeddings.
+- Perform one approved full-corpus `text-embedding-v4` build.
+
+Exit gate:
+- Corpus, chunker, embedding template, model, dimensions, and collection
+  identity are recorded in an index manifest.
+- Reloading does not embed corpus chunks again.
+- Interrupted insertion can resume without duplicating paid work.
+
+## Phase 5: Retrieval and Reranking Selection
+
+Goal:
+- Compare BM25, Dense, and Hybrid on the full corpus and 36 core questions.
+- Select the first-stage method by candidate document recall at 20.
+- Evaluate Qwen3 reranking from candidate top 20 to final top 5.
+
+Exit gate:
+- The final retrieval pipeline is selected using aggregate metrics, latency,
+  and per-question bad cases.
+- Reranking traces preserve both stages and paid-call metadata.
+
+## Phase 6: Answer and Citation Evaluation
+
+Goal:
+- Generate answers and `cited_chunk_ids` for all 36 core questions.
+- Run independent LLM-judge scoring and manual review of all items.
+
+Exit gate:
+- Answer, context, citations, model/prompt versions, and latency are preserved.
+- Correctness, completeness, citation validity, citation support, and
+  judge/human disagreements are inspectable.
+- Human review is the authority for reported claims.
+
+## Phase 7: Complete Confluence Question Coverage
+
+Goal:
+- Select every remaining question whose `source_types` is exactly Confluence.
+- Extend retrieval evaluation for multi-gold and no-gold behavior.
+- Generate answers for all remaining Confluence-only questions.
+- Evaluate complex, conflicting, completeness, and unanswerable behavior by
+  question type.
+
+Exit gate:
+- Every Confluence-only question in the pinned revision has a saved answer
+  artifact or an explicit provider/pipeline error.
+- Retrieval and answer metrics use question-type-appropriate denominators.
+- Core and expanded results remain separately reported.
+- Mixed-source questions remain explicitly excluded.
+
+## Phase 8: Read-Only API and Portfolio
+
+Goal:
+- Serve the fixed corpus and selected pipeline through FastAPI.
+- Produce reproducible commands, architecture diagram, bad-case report,
+  Swagger/curl examples, and screenshots.
+
+Exit gate:
+- `/health`, `/chat`, `/sources/{chunk_id}`, and `/eval` work against the
+  versioned index.
+- README clearly distinguishes implemented behavior, evaluated behavior, and
+  non-goals.
+
+## V1 Non-Goals
+
+- source types other than Confluence;
+- questions that require Confluence plus another source type;
+- full 500K-document EnterpriseRAG ingestion;
+- document upload, deletion, synchronization, or ACL filtering;
+- frontend UI;
+- query rewrite, multi-query, or decomposition;
+- broad chunk-size/overlap tuning;
+- uncertain heading inference;
+- repeated full-corpus embedding runs without an explicit decision.

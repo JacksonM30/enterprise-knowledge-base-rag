@@ -1,17 +1,19 @@
 # Enterprise Knowledge-base RAG
 
-This repository implements a small, inspectable RAG system for enterprise and
+This repository implements an inspectable RAG system for enterprise and
 internal knowledge-base scenarios.
 
-The current corpus is a question-centered Confluence slice from
-EnterpriseRAG-Bench. The active pipeline is:
+The current development fixture is a question-centered, 75-document Confluence
+slice from EnterpriseRAG-Bench. The V1 target is the complete 5,189-document
+Confluence corpus. The implemented pipeline is:
 
 ```text
 raw text -> document manifest -> chunks.jsonl -> retrieval -> reranking
 ```
 
-Answer generation, citation evaluation, Chroma persistence, and FastAPI are
-planned after the first retrieval artifact is stable.
+Answer generation, citation evaluation, Chroma persistence, and read-only
+FastAPI remain planned work. See `docs/CONFLUENCE_V1.md`, `docs/DECISIONS.md`,
+and `docs/TASKS.md` for scope and execution gates.
 
 ## Current Capabilities
 
@@ -21,6 +23,9 @@ planned after the first retrieval artifact is stable.
 - Convert persisted chunks into a generic retrieval `Passage`.
 - Run BM25, in-memory dense, hybrid, and optional Qwen3 reranking components.
 - Preserve complete source and chunk metadata through retrieval.
+
+The mini-corpus results validate the current implementation but are not formal
+EnterpriseRAG-Bench or full-Confluence results.
 
 ## Layout
 
@@ -55,6 +60,12 @@ python -m pip install -e . --no-build-isolation
 ```bash
 conda run -n LLM python -m enterprise_rag.runners.build_enterprise_rag_mini_corpus
 conda run -n LLM python -m enterprise_rag.runners.build_enterprise_rag_chunks
+conda run -n LLM python -m enterprise_rag.runners.run_enterprise_retrieval
+conda run -n LLM python -m enterprise_rag.runners.run_enterprise_retrieval \
+  --retriever dense \
+  --embedding-model text-embedding-v4 \
+  --embedding-dimensions 1024 \
+  --compare-bm25
 ```
 
 Generated files remain ignored:
@@ -62,6 +73,8 @@ Generated files remain ignored:
 ```text
 outputs/enterprise_rag/mini_corpus_v0/manifest.jsonl
 outputs/enterprise_rag/mini_corpus_v0/chunks.jsonl
+outputs/enterprise_rag/embedding_cache/
+outputs/enterprise_rag/retrieval/
 ```
 
 ## Verify

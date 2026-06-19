@@ -1,335 +1,507 @@
 # Tasks
 
-This file tracks executable work items for the active enterprise/internal
-local text RAG direction with optional Markdown-style structure.
+This is the execution-control file for Enterprise Confluence RAG V1.
 
-Keep `ROADMAP.md` strategic. Put concrete work here when it is large enough to
-matter, but do not turn this file into a scratchpad for every tiny edit.
+- `ROADMAP.md` defines phases and gates.
+- `CONFLUENCE_V1.md` preserves the complete V1 design.
+- `DECISIONS.md` records accepted decisions and open decision gates.
+- A task marked `Plan required: yes` must receive a focused implementation
+  plan before code or paid API work begins.
 
-## Inbox
+## Planned
 
-### T-010: Evaluate Qwen3 reranking on EnterpriseRAG
+### T-015: Upgrade retrieval metrics to schema v1
 
 Status: todo
-Priority: P2
-Phase: Milestone 3
+Priority: P0
+Phase: 2
+Depends on: T-013
+Plan required: yes
 
 Why now:
-- The reranker client and two-stage retrieval trace exist, but effectiveness
-  cannot be judged without the active enterprise corpus.
+- Existing boolean document recall works for one gold document but cannot
+  correctly represent later multi-gold questions.
 
 Done when:
-- The same EnterpriseRAG candidates are compared before and after reranking.
-- Evaluation records candidate recall, final recall/MRR, latency, token usage,
-  and manually inspected rank changes.
+- Per-question records expose document hit, document recall fraction,
+  all-expected-documents hit, first relevant rank, and reciprocal rank.
+- Aggregate summaries and comparison artifacts support the same metrics.
+- Existing single-gold results retain equivalent meaning.
+- Artifact schema migration is documented.
 
 Do not:
-- Do not claim an improvement from 3-5 smoke examples.
-- Do not enable reranking by default before the 20-30 question comparison.
+- Do not add chunk-level relevance claims without reviewed chunk labels.
+- Do not mix core and advanced question results.
 
-Notes:
-- Blocked in practice by T-006.
-- Start with `candidate_k=20`, `top_k=5`, and 3-5 inspected API calls before
-  running the full mini evaluation.
-
-### T-006: Run BM25/in-memory dense retrieval smoke
+### T-014: Run Mini Hybrid retrieval
 
 Status: todo
 Priority: P1
-Phase: Milestone 1
+Phase: 2
+Depends on: T-015
+Plan required: yes
 
 Why now:
-- Retrieval recall must be inspectable before adding Chroma or API layers.
+- Hybrid exists as a component but has not been integrated into the artifact
+  runner or evaluated over the mini corpus.
 
 Done when:
-- Existing retriever interfaces can retrieve over raw-text-derived chunks from
-  `chunks.jsonl`.
-- A small artifact records question, retrieved docs/chunks, gold doc IDs, and
-  latency.
+- The runner supports BM25, Dense, and Hybrid through the same interface.
+- Hybrid records RRF configuration and component provenance.
+- The 25-question run is compared against both existing baselines.
+- Fixed, regressed, overlapping, and divergent rankings are inspected.
 
 Do not:
-- Do not add Chroma in this task.
+- Do not treat the 75-document result as the final retrieval choice.
+- Do not run the reranker in this task.
 
-Notes:
-- Load `chunks.jsonl` through the generic `Passage` adapter.
-- Evaluate document-level recall first because current gold labels are document
-  IDs rather than chunk IDs.
+### T-016: Pin the formal dataset and core questions
 
-### T-007: Add document QA generation artifact
+Status: todo
+Priority: P0
+Phase: 3
+Depends on: T-013
+Plan required: yes
+
+Why now:
+- Upstream question counts and files have changed over time; formal results
+  require a reproducible revision.
+
+Done when:
+- EnterpriseRAG-Bench release `v1.0.0` asset URLs, sizes, and SHA256 digests
+  are recorded and verified.
+- The question source is downloaded or materialized under an ignored path and
+  hashed.
+- A deterministic config selects all 36 qualifying core questions:
+  19 Basic, 15 Semantic, and 2 Intra-Document Reasoning.
+- Every selected question is Confluence-only with exactly one expected
+  document.
+
+Do not:
+- Do not depend on an unversioned "latest" dataset.
+- Do not add advanced question types to the core selection.
+
+### T-017: Build the full Confluence manifest
+
+Status: todo
+Priority: P0
+Phase: 3
+Depends on: T-016
+Plan required: yes
+
+Why now:
+- The formal corpus must be inspectable before chunking, indexing, or paid
+  embedding.
+
+Done when:
+- All 5,189 Confluence documents are represented.
+- Manifest records preserve stable identity, title, source type, source
+  location, document hash, corpus version, and upstream archive provenance.
+- All 36 core gold documents are present.
+- Repeated builds are deterministic.
+
+Do not:
+- Do not commit extracted source documents or generated manifests.
+- Do not normalize or rewrite raw source text.
+
+### T-018: Implement and audit Chunking V1
+
+Status: todo
+Priority: P0
+Phase: 3
+Depends on: T-017
+Plan required: yes
+
+Why now:
+- Full-corpus inspection found 961 title-only first chunks. The formal chunk
+  contract must be fixed before embedding.
+
+Done when:
+- The first non-empty title line is excluded from body splitting but retained
+  as metadata.
+- Recursive character splitting remains fixed at `1000/150`.
+- Chunks record document hash, chunk hash, corpus version, chunker version,
+  source offsets, and stable IDs.
+- An audit reports counts and length distribution and confirms no empty or
+  title-only chunks.
+- Repeated builds produce identical IDs and hashes.
+- A small human sanity review finds no systematic boundary defect.
+
+Do not:
+- Do not infer uncertain headings.
+- Do not perform generic short-chunk merging.
+- Do not compare many chunk-size/overlap combinations.
+
+### T-019: Run full-corpus BM25
+
+Status: todo
+Priority: P0
+Phase: 3
+Depends on: T-015, T-016, T-018
+Plan required: yes
+
+Why now:
+- BM25 validates the formal corpus and evaluation loop without embedding cost.
+
+Done when:
+- BM25 runs over all formal chunks and the 36 core questions.
+- Artifacts preserve metrics, ranks, retrieved chunks/documents, and latency.
+- Misses and suspicious hits are categorized for corpus, chunking, lexical
+  mismatch, or ranking problems.
+- Evidence is available for the embedding-input discussion.
+
+Do not:
+- Do not tune chunking solely to improve aggregate BM25.
+- Do not begin full Dense embedding.
+
+### T-020: Decide the embedding input contract
+
+Status: todo
+Priority: P0
+Phase: 4
+Depends on: T-019
+Plan required: yes
+
+Why now:
+- The formal index cannot be created until the project chooses between
+  `chunk_text` and `title + chunk_text`.
+
+Done when:
+- The tradeoff is documented using Chunking V1 and full BM25 bad cases.
+- If evidence warrants an experiment, one bounded mini-corpus comparison is
+  planned and run.
+- `DECISIONS.md` records the selected template and revisit trigger.
+- Cache/index identity includes the template version.
+
+Do not:
+- Do not infer the answer from title/body separation.
+- Do not automatically start a paid full-corpus run.
+
+### T-008: Add resumable Chroma persistence
+
+Status: todo
+Priority: P0
+Phase: 4
+Depends on: T-018, T-020
+Plan required: yes
+
+Why now:
+- The estimated 69,883 vectors need a persistent index that can reload and
+  resume without repeating paid corpus embedding.
+
+Done when:
+- Chroma stores `Passage.id`, indexed text, and reversibly serialized metadata.
+- An index manifest records corpus, chunker, embedding template, model,
+  dimensions, collection, and completion status.
+- Batched insertion is idempotent and resumable.
+- Reload does not embed corpus chunks again.
+- Fake embeddings verify all persistence behavior.
+
+Do not:
+- Do not run the formal paid build in this task.
+- Do not add server/cloud deployment, ACLs, or synchronization.
+
+### T-021: Build the formal Dense index
+
+Status: todo
+Priority: P0
+Phase: 4
+Depends on: T-008
+Plan required: yes
+
+Why now:
+- A frozen corpus and validated persistence layer make one controlled full
+  embedding run possible.
+
+Done when:
+- The user explicitly approves the paid run.
+- All formal chunks are indexed with `text-embedding-v4`, 1024 dimensions, and
+  the selected input template.
+- The collection is marked complete only after count and integrity checks.
+- Reload and query smoke tests succeed without document re-embedding.
+- Cost, runtime, failures, and resume behavior are recorded.
+
+Do not:
+- Do not silently rebuild an existing complete collection.
+- Do not change corpus, chunking, model, dimensions, or template mid-run.
+
+### T-022: Select the formal first-stage retriever
+
+Status: todo
+Priority: P0
+Phase: 5
+Depends on: T-021
+Plan required: yes
+
+Why now:
+- BM25, Dense, and Hybrid must be compared over the same formal corpus before
+  reranking and generation.
+
+Done when:
+- All three methods run over the 36 core questions.
+- Results include top-k metrics, candidate recall at 20, MRR, latency, and
+  fixed/regressed questions.
+- One first-stage retriever is selected with a written bad-case rationale.
+
+Do not:
+- Do not select by one aggregate metric alone.
+- Do not collapse mini and formal results.
+
+### T-010: Evaluate Qwen3 reranking
+
+Status: todo
+Priority: P1
+Phase: 5
+Depends on: T-022
+Plan required: yes
+
+Why now:
+- The candidate retriever is fixed, so reranking can answer one clear
+  question: whether top-20 candidates become a better final top five.
+
+Done when:
+- Three to five paid calls are inspected before the complete run.
+- All 36 core questions compare initial candidates and reranked results.
+- Artifacts preserve rank changes, candidate/final metrics, latency, token
+  usage, request ID, and failures.
+- Regressions and candidate-pool misses are distinguished.
+
+Do not:
+- Do not rerank BM25, Dense, and Hybrid separately.
+- Do not enable silent fallback in formal evaluation.
+
+### T-007: Generate answers with chunk citations
+
+Status: todo
+Priority: P1
+Phase: 6
+Depends on: T-010
+Plan required: yes
+
+Why now:
+- The final retrieval context is fixed and can support a reproducible answer
+  loop.
+
+Done when:
+- All 36 core questions produce an answer and `cited_chunk_ids`.
+- Records preserve context, retrieval/rerank trace, prompt/model version, and
+  stage latency.
+- Citation IDs are constrained to supplied context.
+- Three to five examples are inspected before the complete paid run.
+
+Do not:
+- Do not change the retrieval pipeline during generation evaluation.
+- Do not hide parse or provider failures.
+
+### T-023: Evaluate answers and citations with two tracks
+
+Status: todo
+Priority: P1
+Phase: 6
+Depends on: T-007
+Plan required: yes
+
+Why now:
+- Portfolio claims require evidence beyond retrieval recall.
+
+Done when:
+- A separate task decision fixes the judge model and rubric versions.
+- An independent LLM judge scores correctness, answer-fact completeness, and
+  citation support.
+- The user manually reviews all 36 records.
+- Artifacts preserve automatic scores, human scores, comments, and
+  disagreements.
+- Final reported claims use human-reviewed results.
+
+Do not:
+- Do not use the answer-generation profile as its own judge.
+- Do not report unsupported aggregate accuracy.
+
+### T-024: Expand retrieval to all Confluence-only questions
 
 Status: todo
 Priority: P2
-Phase: Milestone 1
+Phase: 7
+Depends on: T-023
+Plan required: yes
 
 Why now:
-- The portfolio story needs end-to-end answer plus citation evidence, not only
-  retrieval.
+- The core single-gold loop is stable, so all remaining Confluence-only
+  questions can be added without contaminating the core comparison.
 
 Done when:
-- A local run produces `answer`, `cited_chunk_ids`, retrieved context, and
-  latency for a few selected questions.
+- Every question in the pinned revision whose `source_types` is exactly
+  Confluence is selected and versioned.
+- Questions are classified by gold-document availability and question type.
+- Multi-gold recall, all-required-document, and no-gold behavior are handled
+  without assigning meaningless retrieval recall.
+- Results are reported separately by type and by core/expanded set.
 
 Do not:
-- Do not scale API calls before 3-5 examples have been inspected.
+- Do not merge expanded scores into the core headline result.
+- Do not include questions that require another source type.
 
-Notes:
-- Define a small enterprise-specific artifact; the archived scientific project
-  is reference material, not a compatibility target.
-
-### T-008: Add Chroma persistence
+### T-027: Answer all remaining Confluence-only questions
 
 Status: todo
 Priority: P2
-Phase: Milestone 2
+Phase: 7
+Depends on: T-023, T-024
+Plan required: yes
 
 Why now:
-- Persistent indexing becomes useful after the mini local text loop works.
+- The 36-question core validates the answer and citation workflow, but V1 is
+  intended to answer the complete Confluence-only question set.
 
 Done when:
-- A Chroma-backed index can be built and reused from an ignored local output
-  path.
+- Every remaining Confluence-only question produces an answer artifact or an
+  explicit provider/pipeline error.
+- Gold answers, answer facts, no-gold semantics, citations, model/prompt
+  versions, and latency are preserved where applicable.
+- Automatic evaluation runs over all expanded records.
+- Human review covers all disagreements and failures plus representative
+  examples from every question type.
+- Core and expanded answer results remain separately reported.
 
 Do not:
-- Do not start this before T-006 has a working retrieval artifact.
+- Do not claim complete EnterpriseRAG question coverage.
+- Do not include mixed-source questions without indexing their required
+  corpora.
 
-Notes:
-- Chroma is the preferred first persistent vector-store candidate.
-- See `T-008_CHROMA.md` for the current explanation, early-validation boundary,
-  and proposed implementation plan.
+### T-025: Add the read-only FastAPI
 
-## Next
+Status: todo
+Priority: P2
+Phase: 8
+Depends on: T-023
+Plan required: yes
 
-No tasks yet.
+Why now:
+- The selected fixed pipeline can be exposed without introducing ingestion and
+  synchronization behavior.
 
-## In Progress
+Done when:
+- `/health`, `/chat`, `/sources/{chunk_id}`, and `/eval` are implemented.
+- Startup validates the expected complete index manifest.
+- API errors distinguish missing index, missing source, model failure, and
+  invalid request.
+- Swagger and curl smoke examples work.
 
-No tasks yet.
+Do not:
+- Do not implement `/upload`, deletion, ACL filtering, or a frontend.
 
-## Blocked
+### T-026: Finish portfolio evidence
 
-No tasks yet.
+Status: todo
+Priority: P2
+Phase: 8
+Depends on: T-025, T-027
+Plan required: yes
+
+Why now:
+- The implementation and evaluation need a concise, verifiable presentation.
+
+Done when:
+- README includes setup, architecture, reproducible commands, results, claim
+  boundaries, and limitations.
+- Architecture and evaluation diagrams match the implemented system.
+- Bad-case examples show corpus, chunking, retrieval, reranking, generation,
+  and citation failures.
+- Demo screenshots cover Swagger/chat, sources, and evaluation artifacts.
+
+Do not:
+- Do not claim support for unimplemented source types or upload.
 
 ## Done
 
-### T-011: Reset repository around enterprise RAG
+### T-013: Commit the current retrieval foundation
 
 Status: done
-Priority: P0
-Phase: Milestone 0
 
-Why now:
-- Historical scientific benchmark code obscured the active enterprise data flow
-  and forced new retrieval code through dataset-specific types.
+Result:
+- Reviewed the Passage canonical ID, retrieval runner, document metrics,
+  comparison artifacts, Dense embedding cache, tests, and related docs.
+- Preserved generated corpora, retrieval outputs, and embedding caches as
+  ignored local artifacts.
+- All 35 unit tests, `compileall`, and `git diff --check` passed before commit.
 
-Done when:
-- The scientific project is preserved in a verified external archive.
-- The active package is `enterprise_rag`.
-- Historical corpora, runners, analysis, evaluation, notebooks, and outputs are
-  removed from the active repository.
-- Retrieval uses a source-agnostic `Passage` with complete chunk metadata.
-
-Notes:
-- Archive:
-  `../../scientific-rag-evaluation-archive-2026-06-18/`.
-- The active repository intentionally does not preserve old runner or artifact
-  compatibility.
-
-### T-005: Implement structure-aware chunking over raw text documents
+### T-012: Run the mini in-memory Dense baseline
 
 Status: done
-Priority: P1
-Phase: Milestone 1
 
-Why now:
-- Stable chunks and citation IDs are required before retrieval and answer
-  artifacts are meaningful.
+Result:
+- `text-embedding-v4`, 1024 dimensions, 25 questions, 1,036 passages.
+- R@10 `1.00`, MRR `0.8428`; reusable local cache verified.
 
-Done when:
-- Chunker reads raw text through manifest `source_path` and writes a
-  `chunks.jsonl` artifact.
-- Each chunk has stable `chunk_id = doc_id::chunk_0000` style IDs.
-- Chunk metadata includes `doc_id`, `source_type`, `source_path`,
-  `heading_path`, `chunk_index`, approximate size, and source `content_hash`.
-- Each chunk stores its own retrievable `text`; later retrieval and evaluation
-  should use `chunks.jsonl` rather than rereading raw source files.
-
-Do not:
-- Do not tune chunking heavily before retrieval artifacts exist.
-- Do not make broad semantic guesses about headings from all-caps lines,
-  colon-ended lines, or short standalone lines.
-
-Notes:
-- Completed with LangChain `RecursiveCharacterTextSplitter` wrapped by
-  `enterprise_rag.corpus.chunking`.
-- Default params: `chunk_size=1000`, `chunk_overlap=150`.
-- Output: `outputs/enterprise_rag/mini_corpus_v0/chunks.jsonl`.
-- All non-empty LangChain splitter outputs are preserved without merge
-  post-processing.
-- Current mini corpus output has 1036 chunks over 75 docs.
-- `heading_path` is intentionally empty in v1; structure detection can be added
-  after retrieval smoke shows whether it is needed.
-
-### T-004: Build raw text document loader and manifest
+### T-006: Run the mini BM25 baseline
 
 Status: done
-Priority: P1
-Phase: Milestone 1
 
-Why now:
-- The source-of-truth input for v1 should be local `.txt` or `.md` files, with
-  stable document identity recorded separately from chunking.
+Result:
+- 25 questions, 1,036 passages, R@10 `0.88`, MRR `0.6924`.
+- Three semantic vocabulary-mismatch misses motivated Dense comparison.
 
-Done when:
-- A loader can scan the selected local text files and produce a manifest with
-  `doc_id`, `title`, `source_type`, `source_path`, `content_hash`, and
-  metadata.
-- The manifest does not store full document text.
-- The manifest is enough for the chunker to locate the raw source file and
-  detect when the source file has changed.
-
-Do not:
-- Do not commit full converted corpora.
-- Do not rewrite, clean, or normalize source text in this task.
-- Do not force `.txt` files into Markdown format.
-
-Notes:
-- Completed with `enterprise_rag.corpus.enterprise_rag` and
-  `enterprise_rag.runners.build_enterprise_rag_mini_corpus`.
-- Manifest output:
-  `outputs/enterprise_rag/mini_corpus_v0/manifest.jsonl`.
-- Loader manifest records document identity and content hash only; it does not
-  store full document text.
-
-### T-003: Build question-centered mini corpus
+### T-011: Reset the repository around enterprise RAG
 
 Status: done
-Priority: P0
-Phase: Milestone 1
 
-Why now:
-- Retrieval recall is only meaningful when selected questions' gold documents
-  are present in the local corpus.
+Result:
+- The scientific project was archived externally.
+- `enterprise_rag` and the generic `Passage` became the active implementation.
 
-Done when:
-- Required Confluence release slices or Hugging Face records are downloaded
-  into ignored local data/output paths.
-- Every selected `expected_doc_id` is present.
-- A controlled set of same-source distractor documents is included.
-
-Do not:
-- Do not import the full 500K-document dataset.
-- Do not commit release zips, extracted docs, or generated corpus files.
-
-Notes:
-- Completed with 25 gold documents and 50 deterministic Confluence distractors.
-- Config: `configs/enterprise_rag_mini_corpus_v0.json`.
-- Raw local text output:
-  `data/raw/enterprise_rag/mini_corpus_v0/confluence/`.
-- Manifest output:
-  `outputs/enterprise_rag/mini_corpus_v0/manifest.jsonl`.
-
-### T-002: Select Confluence-first mini question set
+### T-005: Implement the mini chunking baseline
 
 Status: done
-Priority: P0
-Phase: Milestone 1
 
-Why now:
-- The first corpus must be built around questions whose gold documents are
-  present; random document sampling would invalidate evaluation.
+Result:
+- Recursive character splitting at `1000/150`, stable chunk IDs, no custom
+  merge, 1,036 chunks over 75 documents.
 
-Done when:
-- 20-30 questions are selected from EnterpriseRAG-Bench.
-- Selected questions prioritize `basic`, `semantic`, and
-  `intra-document reasoning`, with at most a few `constrained` questions.
-- Selected questions all have non-empty `expected_doc_ids`.
-
-Do not:
-- Do not include `high_level`, `info_not_found`, `conflicting_info`,
-  `completeness`, or metadata-only extra questions in the first set.
-
-Notes:
-- Completed on 2026-06-17 with 25 Confluence-only questions.
-- Selection config: `configs/enterprise_rag_confluence_v0.json`.
-- Ignored full artifact:
-  `outputs/enterprise_rag/confluence_questions_v0.jsonl`.
-- Distribution: 10 `basic`, 13 `semantic`, and 2
-  `intra_document_reasoning`; every selected question has exactly one
-  `expected_doc_id`.
-
-### T-009: Add provider-independent Qwen3 reranking foundation
+### T-004: Build the raw-text loader and manifest
 
 Status: done
-Priority: P2
-Phase: Milestone 2
 
-Why now:
-- A small independent infrastructure component could be implemented without
-  fixing the future corpus or chunk schema.
+Result:
+- Stable document identity and source hashes without storing full text in the
+  manifest.
 
-Done when:
-- A provider-independent `Reranker` interface exists.
-- DashScope `qwen3-rerank` maps API result indexes back to original passages.
-- Any base retriever can be wrapped with candidate and final top-k separation.
-- Artifacts can preserve initial candidates, reranked results, latency, token
-  usage, request ID, and failure status.
-
-Do not:
-- Do not run or claim EnterpriseRAG effectiveness evaluation in this task.
-- Do not make reranking the default retrieval path.
-
-Notes:
-- Completed with fake-transport tests; no paid API call was made.
-
-### T-001: Document EnterpriseRAG-Bench corpus decision
+### T-003: Build the question-centered mini corpus
 
 Status: done
-Priority: P0
-Phase: Milestone 1
 
-Why now:
-- The corpus direction determines the next several implementation tasks.
+Result:
+- 25 gold documents plus 50 deterministic Confluence distractors.
 
-Done when:
-- `docs/EnterpriseRAG.md` records source facts, scope, risks, and the
-  question-centered mini-corpus strategy.
-- `ROADMAP.md` and `CORPUS.md` reflect EnterpriseRAG-Bench as the active corpus
-  direction.
+### T-002: Select the mini core question set
 
-Do not:
-- Do not download or commit upstream corpus data in this task.
+Status: done
 
-Notes:
-- Completed as documentation/control-plane work on 2026-06-04.
+Result:
+- 25 Confluence-only questions: 10 Basic, 13 Semantic, and 2 Intra-Document
+  Reasoning.
 
-## Task Template
+### T-009: Add provider-independent reranking foundations
 
-```md
-### T-000: <task title>
+Status: done
 
-Status: todo
-Priority: P0 | P1 | P2 | P3
-Phase: <roadmap phase or N/A>
+Result:
+- Generic reranker contract, DashScope Qwen3 adapter, retrieve-then-rerank
+  composition, traces, and fake-transport tests.
 
-Why now:
-- <reason this task matters now>
+### T-001: Record the EnterpriseRAG-Bench corpus decision
 
-Done when:
-- <observable completion criteria>
+Status: done
 
-Do not:
-- <explicit scope limits>
-
-Notes:
-- <optional context>
-```
+Result:
+- Active docs established the question-centered Confluence direction.
 
 ## Maintenance Rules
 
-- Add a task for substantial work that cannot be completed as a tiny one-off.
-- Update task status when work starts, completes, blocks, or becomes obsolete.
-- Keep each task small enough for one focused session when possible.
-- Record discovered follow-up work here instead of expanding the current task
+- Update status and dependencies when a task starts, completes, blocks, or
+  changes.
+- Do not execute a `Plan required: yes` task from a broad roadmap discussion.
+- Paid API tasks require explicit user approval after their dependencies pass.
+- Record newly discovered work instead of expanding the active task
   opportunistically.
-- Leave durable project-direction decisions in `ROADMAP.md` unless a separate
-  decisions file is introduced later.
+- Keep completed implementation history concise; Git and artifacts preserve
+  the detailed record.

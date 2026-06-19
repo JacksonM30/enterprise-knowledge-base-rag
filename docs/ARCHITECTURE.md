@@ -1,6 +1,6 @@
 # Architecture
 
-## Active Flow
+## Current Implemented Flow
 
 ```text
 EnterpriseRAG release archives
@@ -16,6 +16,25 @@ EnterpriseRAG release archives
 
 The source files remain the source of truth. The manifest records identity and
 location. `chunks.jsonl` is the downstream retrieval input.
+
+## Target V1 Flow
+
+The following is planned and must not be described as already implemented:
+
+```text
+EnterpriseRAG-Bench v1.0.0 Confluence archives
+  -> versioned 5,189-document manifest
+  -> title/body separation and Chunking V1
+  -> versioned chunks.jsonl
+  -> BM25 + Chroma Dense + Hybrid
+  -> selected candidate retriever
+  -> Qwen3 reranker
+  -> answer generation with cited chunk IDs
+  -> retrieval, answer, and citation artifacts
+  -> read-only FastAPI
+```
+
+See `CONFLUENCE_V1.md` for the design and `TASKS.md` for dependency gates.
 
 ## Package Structure
 
@@ -54,6 +73,10 @@ Passage(
 )
 ```
 
+`Passage.id` is the canonical chunk identifier. It equals the persisted
+`DocumentChunk.chunk_id`; `Passage.metadata` does not duplicate `chunk_id`.
+Retrieval, citation, and vector-store record IDs should all use `Passage.id`.
+
 Retrievers depend on `Passage`, not corpus-specific classes. LangChain adapters
 must round-trip `Passage.metadata` without dropping fields.
 
@@ -64,6 +87,10 @@ must round-trip `Passage.metadata` without dropping fields.
 - Model clients only construct external model capabilities.
 - Runners orchestrate flows but do not own domain logic.
 - Generated outputs, raw corpora, caches, and indexes stay Git ignored.
+- The future Chroma index is a rebuildable, versioned derivative of the source
+  and chunk artifacts.
+- API serving remains read-only in V1; ingestion and synchronization are not
+  target architecture responsibilities.
 
 The previous scientific benchmark implementation is frozen in the external
 archive. This repository does not preserve compatibility with its dataset

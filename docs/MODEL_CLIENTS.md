@@ -35,6 +35,11 @@ embeddings = get_embedding_model(
 The current DashScope-compatible client uses `DASHSCOPE_API_KEY`, a batch size
 of 10, and surfaces provider failures directly.
 
+The EnterpriseRAG dense baseline uses `text-embedding-v4` with 1024 dimensions.
+Corpus vectors are cached under `outputs/enterprise_rag/embedding_cache/`;
+query embeddings are still requested for each run. The cache identity includes
+the passage IDs and text hashes, model name, dimensions, provider, and endpoint.
+
 ## Reranking
 
 ```python

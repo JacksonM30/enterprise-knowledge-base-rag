@@ -15,6 +15,9 @@ chunks.jsonl
        metadata = passage metadata compatible with Chroma
 ```
 
+`Passage.id` is the canonical chunk ID and should be used directly as the
+Chroma record ID. Do not duplicate it as `metadata["chunk_id"]`.
+
 At query time:
 
 ```text
@@ -31,11 +34,15 @@ The first implementation should:
 
 1. Add `langchain-chroma`.
 2. Build a collection from `chunks.jsonl`.
-3. Persist under `indexes/enterprise_rag_v0/`.
+3. Persist under a versioned ignored Confluence index path.
 4. Reload the collection in a new retriever instance.
 5. Verify that reload does not embed the corpus again.
 6. Return the existing generic `Passage` and `RetrievalResult` types.
 7. Test with deterministic fake embeddings.
+
+For formal V1, Chroma also needs an index manifest and resumable, idempotent
+batch insertion. A collection is queryable as a formal index only after it is
+marked complete and its stored record count passes validation.
 
 ## Metadata
 
@@ -44,10 +51,9 @@ Chroma accepts only scalar metadata values. The Chroma adapter must therefore
 define a reversible serialization policy for non-scalar values instead of
 silently dropping them.
 
-At minimum, persisted records must recover:
+At minimum, persisted records must recover `Passage.id` plus:
 
 ```text
-chunk_id
 doc_id
 title
 source_type
@@ -65,4 +71,13 @@ content_hash
 - Chroma server or cloud deployment.
 - Hybrid integration and production lifecycle management.
 
-T-008 starts only after T-006 produces a working in-memory retrieval artifact.
+## Dependency Gate
+
+T-008 is no longer blocked by the mini retrieval baseline. It starts only
+after:
+
+- T-018 freezes Chunking V1;
+- T-020 decides the embedding input contract.
+
+T-008 validates persistence with fake embeddings. The paid full-corpus build is
+a separate task, T-021, and requires explicit user approval.

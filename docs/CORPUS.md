@@ -1,6 +1,6 @@
 # Corpus and Chunking
 
-## Corpus
+## Current Mini Corpus
 
 The v0 corpus is a question-centered Confluence slice from EnterpriseRAG-Bench:
 
@@ -11,6 +11,25 @@ The v0 corpus is a question-centered Confluence slice from EnterpriseRAG-Bench:
 
 The corpus is designed for early retrieval evaluation, not benchmark claims
 against the full EnterpriseRAG dataset.
+
+See [DATASET.md](DATASET.md) for upstream dataset scale, source types, question
+categories, official links, and known limitations. This document only defines
+the subset and processing choices used by the current project.
+
+## Formal V1 Corpus
+
+The planned formal corpus uses all Confluence documents from
+EnterpriseRAG-Bench release `v1.0.0`:
+
+```text
+5,189 documents
+36 core single-gold questions
+19 Basic + 15 Semantic + 2 Intra-Document Reasoning
+```
+
+Release assets, the question source, and generated selection artifacts must be
+versioned and hashed before formal results are produced. The complete corpus
+has not yet been materialized as the project's formal manifest or chunks.
 
 ## Source Policy
 
@@ -51,7 +70,7 @@ metadata
 
 Chunk IDs use `doc_id::chunk_0000` and serve as citation IDs.
 
-## Chunking Baseline
+## Current Chunking Baseline
 
 - LangChain `RecursiveCharacterTextSplitter`.
 - `chunk_size=1000`.
@@ -60,6 +79,14 @@ Chunk IDs use `doc_id::chunk_0000` and serve as citation IDs.
 - No short-chunk merge post-processing.
 - `heading_path=[]` until high-confidence structure detection is justified by
   retrieval bad cases.
+
+Dry inspection of all 5,189 source documents estimated 69,883 chunks and found
+961 first chunks containing only a title. Formal Chunking V1 will therefore
+separate the first non-empty title line from the body before applying the same
+`1000/150` splitter. This is a planned correction, not current behavior.
+
+V1 does not include broad parameter tuning, uncertain heading inference, or
+general short-chunk merging. See `CONFLUENCE_V1.md` and decision D-006.
 
 ## Retrieval Adapter
 
@@ -77,10 +104,13 @@ Passage(
 ```
 
 `DocumentChunk` remains the persisted schema. `Passage` is only the
-source-agnostic retrieval DTO.
+source-agnostic retrieval DTO. `Passage.id` is the canonical chunk ID, so
+`metadata` deliberately does not repeat `chunk_id`.
 
 ## Open Questions
 
-- Do retrieval bad cases justify heading detection?
-- Should v1 tuning use character length or a model-specific token length?
-- How should deleted or changed source documents invalidate persistent indexes?
+- Should formal embeddings use `chunk_text` or `title + chunk_text`?
+- Which independent judge model and rubric should evaluate generated answers?
+
+Document mutation, deletion, and persistent-index synchronization are outside
+the read-only V1 scope.
