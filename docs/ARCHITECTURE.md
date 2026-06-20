@@ -4,7 +4,7 @@
 
 ```text
 EnterpriseRAG release archives
-  -> question-centered mini corpus
+  -> question-centered mini corpus or full 5,189-document corpus
   -> raw .txt source files
   -> document manifest
   -> chunks.jsonl
@@ -14,8 +14,11 @@ EnterpriseRAG release archives
   -> retrieval artifacts
 ```
 
-The source files remain the source of truth. The manifest records identity and
-location. `chunks.jsonl` is the downstream retrieval input.
+The source files remain the source of truth. Mini and formal manifest builders
+record identity and location without embedding source text. `chunks.jsonl` is
+the downstream retrieval input; formal Chunking V1 is not implemented yet.
+Formal corpus/release metadata is stored once in `manifest_summary.json`;
+manifest rows reference their archive through `metadata.archive_id`.
 
 ## Target V1 Flow
 
@@ -23,7 +26,7 @@ The following is planned and must not be described as already implemented:
 
 ```text
 EnterpriseRAG-Bench v1.0.0 Confluence archives
-  -> versioned 5,189-document manifest
+  -> versioned 5,189-document manifest (implemented)
   -> title/body separation and Chunking V1
   -> versioned chunks.jsonl
   -> BM25 + Chroma Dense + Hybrid
@@ -41,7 +44,7 @@ See `CONFLUENCE_V1.md` for the design and `TASKS.md` for dependency gates.
 ```text
 src/enterprise_rag/
   corpus/
-    enterprise_rag.py   mini-corpus extraction and manifest
+    enterprise_rag.py   mini/full corpus extraction and manifests
     chunking.py         raw-text chunking and chunk records
   retrieval/
     types.py            generic Passage DTO

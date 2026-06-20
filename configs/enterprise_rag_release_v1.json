@@ -50,5 +50,15 @@
     },
     "output_path": "outputs/enterprise_rag/formal_v1/core_questions.jsonl",
     "summary_output_path": "outputs/enterprise_rag/formal_v1/core_questions_summary.json"
+  },
+  "formal_corpus": {
+    "schema_version": "enterprise_rag_manifest_v1",
+    "corpus_name": "enterprise_rag_confluence",
+    "corpus_version": "v1.0.0",
+    "source_type": "confluence",
+    "expected_document_count": 5189,
+    "raw_output_dir": "data/raw/enterprise_rag/formal_v1/confluence",
+    "manifest_output_path": "outputs/enterprise_rag/formal_v1/manifest.jsonl",
+    "summary_output_path": "outputs/enterprise_rag/formal_v1/manifest_summary.json"
   }
 }

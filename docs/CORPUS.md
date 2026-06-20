@@ -32,9 +32,18 @@ pinned and hash-verified by `configs/enterprise_rag_release_v1.json`. The
 36-question core selection is generated deterministically under
 `outputs/enterprise_rag/formal_v1/`.
 
-All 36 unique core gold documents were verified present in the 5,189-document
-archive set. The complete corpus has not yet been materialized as the project's
-formal manifest or chunks.
+All 5,189 source documents are now materialized unchanged under the ignored
+formal raw-data directory. The deterministic manifest contains 5,189 unique
+document IDs, covers all 36 core gold documents, and has SHA256:
+
+```text
+1e232f5db8d8a93df7c901e8d13bbda10bcc59de78cff0a8750c6d480ccf47a7
+```
+
+Each manifest record contains only document-level fields plus an `archive_id`
+and archive member path. Corpus/release identity and the two archive
+definitions are stored once in `manifest_summary.json`. Formal chunks remain
+planned under T-018.
 
 ## Source Policy
 
@@ -50,6 +59,8 @@ source_type
 source_path
 content_hash
 metadata
+  archive_id
+  source_archive_member
 ```
 
 It intentionally does not store full document text.

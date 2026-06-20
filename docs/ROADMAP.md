@@ -21,16 +21,18 @@ See [CONFLUENCE_V1.md](CONFLUENCE_V1.md) for the complete design and
 
 ## Current State
 
-The development foundation is complete on a 75-document mini corpus:
+The development foundation is complete on a 75-document mini corpus, and the
+formal corpus manifest is materialized:
 
 - raw-text extraction, manifest, and chunk artifacts;
 - stable `Passage` retrieval DTO;
 - BM25 and Dense baselines over 25 questions;
 - Hybrid and reranking components;
 - inspectable retrieval artifacts and embedding cache.
+- 5,189 unchanged Confluence sources with a deterministic, versioned manifest
+  covering all 36 core gold documents.
 
-The mini corpus validates the pipeline but is not the formal V1 evaluation
-corpus. Current work should preserve this checkpoint before expanding scope.
+The next Phase 3 gate is formal title/body chunking and audit under T-018.
 
 ## Phase 1: Foundation Checkpoint
 

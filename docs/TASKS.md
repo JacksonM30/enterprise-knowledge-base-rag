@@ -10,29 +10,6 @@ This is the execution-control file for Enterprise Confluence RAG V1.
 
 ## Planned
 
-### T-017: Build the full Confluence manifest
-
-Status: todo
-Priority: P0
-Phase: 3
-Depends on: T-016
-Plan required: yes
-
-Why now:
-- The formal corpus must be inspectable before chunking, indexing, or paid
-  embedding.
-
-Done when:
-- All 5,189 Confluence documents are represented.
-- Manifest records preserve stable identity, title, source type, source
-  location, document hash, corpus version, and upstream archive provenance.
-- All 36 core gold documents are present.
-- Repeated builds are deterministic.
-
-Do not:
-- Do not commit extracted source documents or generated manifests.
-- Do not normalize or rewrite raw source text.
-
 ### T-018: Implement and audit Chunking V1
 
 Status: todo
@@ -342,6 +319,19 @@ Do not:
 - Do not claim support for unimplemented source types or upload.
 
 ## Done
+
+### T-017: Build the full Confluence manifest
+
+Status: done
+
+Result:
+- The verified `v1.0.0` archives materialize 5,189 unchanged local `.txt`
+  sources and a deterministic manifest without embedded document text.
+- Records preserve document identity, title, source location and hash, while
+  the summary stores corpus/release identity and the archive registry once.
+- Two full builds produced manifest SHA256
+  `1e232f5db8d8a93df7c901e8d13bbda10bcc59de78cff0a8750c6d480ccf47a7`;
+  all 36 core gold documents are present.
 
 ### T-016: Pin the formal dataset and core questions
 

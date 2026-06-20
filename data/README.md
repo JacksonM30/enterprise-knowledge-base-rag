@@ -6,6 +6,7 @@ Large corpus files are local and Git ignored.
 data/raw/enterprise_rag/
   release_v1.0.0/     verified release archives and questions asset
   mini_corpus_v0/     extracted local source documents
+  formal_v1/          all 5,189 unchanged Confluence source documents
 ```
 
 Tracked configs record corpus selection and output paths. Generated manifests,
@@ -18,4 +19,10 @@ release with:
 
 ```bash
 conda run -n LLM python -m enterprise_rag.runners.pin_enterprise_rag_dataset
+```
+
+Build the formal raw corpus and deterministic manifest with:
+
+```bash
+conda run -n LLM python -m enterprise_rag.runners.build_enterprise_rag_formal_corpus
 ```

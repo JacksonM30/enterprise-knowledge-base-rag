@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
+import tempfile
 import urllib.request
 import zipfile
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
@@ -28,6 +31,7 @@ class EnterpriseDocumentSource:
     source_type: str
     archive_path: Path
     archive_member: str
+    archive_url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -123,6 +127,7 @@ def scan_zip_sources(
                     source_type=source_type,
                     archive_path=archive.path,
                     archive_member=member,
+                    archive_url=archive.url,
                 )
     if not sources:
         raise ValueError(f"No {source_type} .txt documents found in source archives")
@@ -205,6 +210,94 @@ def build_mini_corpus_manifest(
     return records
 
 
+def build_formal_corpus_manifest(
+    *,
+    sources_by_doc_id: dict[str, EnterpriseDocumentSource],
+    raw_output_dir: Path,
+    manifest_output_path: Path,
+    project_root: Path,
+    expected_document_count: int,
+) -> list[EnterpriseManifestRecord]:
+    """Extract every source document and write a deterministic formal manifest."""
+    if len(sources_by_doc_id) != expected_document_count:
+        raise ValueError(
+            f"Expected {expected_document_count} source documents, "
+            f"found {len(sources_by_doc_id)}"
+        )
+
+    raw_output_dir.mkdir(parents=True, exist_ok=True)
+    manifest_output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    records: list[EnterpriseManifestRecord] = []
+    expected_output_paths: set[Path] = set()
+    archive_paths = {
+        source.archive_path.resolve() for source in sources_by_doc_id.values()
+    }
+    with ExitStack() as stack:
+        archives = {
+            path: stack.enter_context(zipfile.ZipFile(path))
+            for path in sorted(archive_paths)
+        }
+        for doc_id in sorted(sources_by_doc_id):
+            source = sources_by_doc_id[doc_id]
+            archive_path = source.archive_path.resolve()
+
+            text_bytes = archives[archive_path].read(source.archive_member)
+            try:
+                text = text_bytes.decode("utf-8")
+            except UnicodeDecodeError as exc:
+                raise ValueError(
+                    f"{source.archive_path}:{source.archive_member}: invalid UTF-8"
+                ) from exc
+
+            output_path = raw_output_dir / Path(source.archive_member).name
+            if output_path in expected_output_paths:
+                raise ValueError(f"Duplicate output filename: {output_path.name}")
+            expected_output_paths.add(output_path)
+            _atomic_write_bytes(output_path, text_bytes)
+
+            title = first_non_empty_line(text)
+            if not title:
+                raise ValueError(
+                    f"{source.archive_path}:{source.archive_member}: empty document title"
+                )
+            records.append(
+                EnterpriseManifestRecord(
+                    doc_id=source.doc_id,
+                    title=title,
+                    source_type=source.source_type,
+                    source_path=relative_posix_path(output_path, project_root),
+                    content_hash=hashlib.sha256(text_bytes).hexdigest(),
+                    metadata={
+                        "archive_id": source.archive_path.name,
+                        "source_archive_member": source.archive_member,
+                    },
+                )
+            )
+
+    actual_output_paths = set(raw_output_dir.glob("*.txt"))
+    unexpected_paths = sorted(actual_output_paths - expected_output_paths)
+    if unexpected_paths:
+        raise ValueError(
+            "Raw output directory contains unexpected .txt files: "
+            f"{[path.name for path in unexpected_paths[:10]]}"
+        )
+
+    manifest_bytes = b"".join(
+        (
+            json.dumps(
+                record.to_jsonable(),
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
+            + "\n"
+        ).encode("utf-8")
+        for record in records
+    )
+    _atomic_write_bytes(manifest_output_path, manifest_bytes)
+    return records
+
+
 def first_non_empty_line(text: str) -> str:
     for line in text.splitlines():
         stripped = line.strip()
@@ -220,3 +313,22 @@ def relative_posix_path(path: Path, root: Path) -> str:
 def _read_zip_member(archive_path: Path, member: str) -> bytes:
     with zipfile.ZipFile(archive_path) as zf:
         return zf.read(member)
+
+
+def _atomic_write_bytes(path: Path, content: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".part",
+            delete=False,
+        ) as temporary:
+            temporary_path = Path(temporary.name)
+            temporary.write(content)
+        os.replace(temporary_path, path)
+        temporary_path = None
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
