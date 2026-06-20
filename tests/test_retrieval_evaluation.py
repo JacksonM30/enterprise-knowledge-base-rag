@@ -8,6 +8,7 @@ from pathlib import Path
 from langchain_core.embeddings import Embeddings
 
 from enterprise_rag.evaluation.comparison import compare_retrieval_runs
+from enterprise_rag.evaluation.migration import migrate_retrieval_run
 from enterprise_rag.evaluation.retrieval import (
     aggregate_retrieval_records,
     document_retrieval_metrics,
@@ -24,8 +25,11 @@ class RetrievalEvaluationTests(unittest.TestCase):
             ["doc_gold"],
         )
 
-        self.assertFalse(metrics["document_recall_at_1"])
-        self.assertTrue(metrics["document_recall_at_3"])
+        self.assertFalse(metrics["document_hit_at_1"])
+        self.assertEqual(metrics["document_recall_at_1"], 0.0)
+        self.assertTrue(metrics["document_hit_at_3"])
+        self.assertEqual(metrics["document_recall_at_3"], 1.0)
+        self.assertTrue(metrics["all_expected_documents_hit_at_3"])
         self.assertEqual(metrics["first_relevant_rank"], 3)
         self.assertAlmostEqual(metrics["reciprocal_rank"], 1 / 3)
 
@@ -36,7 +40,18 @@ class RetrievalEvaluationTests(unittest.TestCase):
         )
 
         self.assertEqual(metrics["first_relevant_rank"], 2)
-        self.assertTrue(metrics["document_recall_at_3"])
+        self.assertTrue(metrics["document_hit_at_3"])
+        self.assertEqual(metrics["document_recall_at_3"], 0.5)
+        self.assertFalse(metrics["all_expected_documents_hit_at_3"])
+
+    def test_document_metrics_deduplicate_repeated_gold_document_chunks(self) -> None:
+        metrics = document_retrieval_metrics(
+            ["doc_expected_1", "doc_expected_1", "doc_other"],
+            ["doc_expected_1", "doc_expected_2"],
+        )
+
+        self.assertEqual(metrics["document_recall_at_3"], 0.5)
+        self.assertFalse(metrics["all_expected_documents_hit_at_3"])
 
     def test_aggregate_summary_includes_misses_and_question_types(self) -> None:
         records = [
@@ -46,14 +61,16 @@ class RetrievalEvaluationTests(unittest.TestCase):
 
         summary = aggregate_retrieval_records(records)
 
-        self.assertEqual(summary["document_recall_at_1"], 0.5)
-        self.assertEqual(summary["document_recall_at_10"], 0.5)
+        self.assertEqual(summary["document_hit_rate_at_1"], 0.5)
+        self.assertEqual(summary["mean_document_recall_at_10"], 0.5)
+        self.assertEqual(summary["all_expected_documents_hit_rate_at_10"], 0.5)
         self.assertEqual(summary["mrr"], 0.5)
         self.assertEqual(summary["missed_question_ids_at_10"], ["q2"])
+        self.assertEqual(summary["incomplete_question_ids_at_10"], ["q2"])
         self.assertEqual(summary["query_latency_ms"]["p50"], 10)
         self.assertEqual(summary["query_latency_ms"]["p95"], 20)
         self.assertEqual(
-            summary["question_type_breakdown"]["basic"]["document_recall_at_1"],
+            summary["question_type_breakdown"]["basic"]["document_hit_rate_at_1"],
             1.0,
         )
 
@@ -106,9 +123,13 @@ class RetrievalEvaluationTests(unittest.TestCase):
 
             result = json.loads(results_path.read_text(encoding="utf-8"))
             summary = json.loads(summary_path.read_text(encoding="utf-8"))
-            self.assertEqual(result["schema_version"], "enterprise_retrieval_v0")
+            self.assertEqual(result["schema_version"], "enterprise_retrieval_v1")
             self.assertEqual(result["question"]["id"], "q1")
-            self.assertTrue(result["metrics"]["document_recall_at_1"])
+            self.assertTrue(result["metrics"]["document_hit_at_1"])
+            self.assertEqual(result["metrics"]["document_recall_at_1"], 1.0)
+            self.assertTrue(
+                result["metrics"]["all_expected_documents_hit_at_1"]
+            )
             self.assertEqual(result["retrieved_passages"][0]["score"], None)
             self.assertIsNotNone(result["retrieved_passages"][0]["doc_id"])
             self.assertIn("doc_id", result["retrieved_passages"][0]["metadata"])
@@ -222,14 +243,143 @@ class RetrievalEvaluationTests(unittest.TestCase):
             )
 
             self.assertEqual(
-                comparison["recall_changes"]["at_10"]["fixed_question_ids"],
+                comparison["changes"]["at_10"]["document_hit"][
+                    "fixed_question_ids"
+                ],
                 ["q_fixed"],
             )
             self.assertEqual(
-                comparison["recall_changes"]["at_10"]["regressed_question_ids"],
+                comparison["changes"]["at_10"]["document_hit"][
+                    "regressed_question_ids"
+                ],
                 ["q_regressed"],
             )
             self.assertAlmostEqual(comparison["metric_deltas"]["mrr"], 0.1)
+
+    def test_comparison_reports_fractional_recall_and_completion_changes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            baseline_results = root / "baseline.jsonl"
+            candidate_results = root / "candidate.jsonl"
+            baseline_summary = root / "baseline_summary.json"
+            candidate_summary = root / "candidate_summary.json"
+            baseline_record = _comparison_record(
+                "q_multi",
+                retrieved_doc_ids=["doc_a"],
+                expected_doc_ids=["doc_a", "doc_b"],
+            )
+            candidate_record = _comparison_record(
+                "q_multi",
+                retrieved_doc_ids=["doc_a", "doc_b"],
+                expected_doc_ids=["doc_a", "doc_b"],
+            )
+            _write_records_and_summary(
+                baseline_results,
+                baseline_summary,
+                record=baseline_record,
+                retriever="baseline",
+            )
+            _write_records_and_summary(
+                candidate_results,
+                candidate_summary,
+                record=candidate_record,
+                retriever="candidate",
+            )
+
+            comparison = compare_retrieval_runs(
+                baseline_results_path=baseline_results,
+                candidate_results_path=candidate_results,
+                baseline_summary_path=baseline_summary,
+                candidate_summary_path=candidate_summary,
+                output_path=root / "comparison.json",
+            )
+
+            self.assertEqual(
+                comparison["changes"]["at_3"]["document_recall"][
+                    "improved_question_ids"
+                ],
+                ["q_multi"],
+            )
+            self.assertEqual(
+                comparison["changes"]["at_3"]["all_expected_documents_hit"][
+                    "completed_question_ids"
+                ],
+                ["q_multi"],
+            )
+            self.assertEqual(
+                comparison["metric_deltas"]["mean_document_recall_at_3"],
+                0.5,
+            )
+
+    def test_migration_recalculates_metrics_without_changing_rankings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source_dir = root / "v0"
+            output_dir = root / "v1"
+            source_dir.mkdir()
+            source_record = {
+                "schema_version": "enterprise_retrieval_v0",
+                "question": {
+                    "id": "q_multi",
+                    "type": "completeness",
+                    "expected_doc_ids": ["doc_a", "doc_b"],
+                },
+                "run": {"retriever": "bm25", "top_k": 10},
+                "retrieved_passages": [],
+                "retrieved_doc_ids": ["doc_a", "doc_a", "doc_other"],
+                "retrieved_unique_doc_ids": ["doc_a", "doc_other"],
+                "metrics": {
+                    "document_recall_at_1": True,
+                    "document_recall_at_3": True,
+                    "document_recall_at_5": True,
+                    "document_recall_at_10": True,
+                    "first_relevant_rank": 1,
+                    "reciprocal_rank": 1.0,
+                },
+                "latency_ms": 12.5,
+                "error": None,
+            }
+            (source_dir / "results.jsonl").write_text(
+                json.dumps(source_record) + "\n",
+                encoding="utf-8",
+            )
+            (source_dir / "summary.json").write_text(
+                json.dumps(
+                    {
+                        "schema_version": "enterprise_retrieval_v0",
+                        "retriever": "bm25",
+                        "top_k": 10,
+                        "question_count": 1,
+                        "successful_question_count": 1,
+                        "error_count": 0,
+                        "document_recall_at_1": 1.0,
+                        "mrr": 1.0,
+                        "query_latency_ms": {"mean": 12.5, "p50": 12.5, "p95": 12.5},
+                        "question_type_breakdown": {},
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            results_path, summary_path = migrate_retrieval_run(
+                source_dir=source_dir,
+                output_dir=output_dir,
+            )
+
+            migrated = json.loads(results_path.read_text(encoding="utf-8"))
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                migrated["retrieved_doc_ids"],
+                source_record["retrieved_doc_ids"],
+            )
+            self.assertEqual(migrated["latency_ms"], 12.5)
+            self.assertEqual(migrated["schema_version"], "enterprise_retrieval_v1")
+            self.assertEqual(migrated["metrics"]["document_recall_at_3"], 0.5)
+            self.assertFalse(
+                migrated["metrics"]["all_expected_documents_hit_at_3"]
+            )
+            self.assertEqual(summary["mean_document_recall_at_3"], 0.5)
+            self.assertEqual(summary["retriever"], "bm25")
 
 
 def _record(
@@ -319,9 +469,11 @@ def _write_fixture_inputs(root: Path) -> tuple[Path, Path]:
 def _write_result_rows(path: Path, hits: dict[str, bool]) -> None:
     rows = []
     for question_id, hit in hits.items():
-        metrics = {
-            f"document_recall_at_{k}": hit for k in (1, 3, 5, 10)
-        }
+        metrics = {}
+        for k in (1, 3, 5, 10):
+            metrics[f"document_hit_at_{k}"] = hit
+            metrics[f"document_recall_at_{k}"] = 1.0 if hit else 0.0
+            metrics[f"all_expected_documents_hit_at_{k}"] = hit
         metrics["first_relevant_rank"] = 1 if hit else None
         metrics["reciprocal_rank"] = 1.0 if hit else 0.0
         rows.append(
@@ -348,10 +500,41 @@ def _write_summary(
         "retriever": retriever,
         "mrr": mrr,
     }
-    summary.update(
-        {f"document_recall_at_{k}": recall for k in (1, 3, 5, 10)}
-    )
+    for k in (1, 3, 5, 10):
+        summary[f"document_hit_rate_at_{k}"] = recall
+        summary[f"mean_document_recall_at_{k}"] = recall
+        summary[f"all_expected_documents_hit_rate_at_{k}"] = recall
     path.write_text(json.dumps(summary), encoding="utf-8")
+
+
+def _comparison_record(
+    question_id: str,
+    *,
+    retrieved_doc_ids: list[str],
+    expected_doc_ids: list[str],
+) -> dict:
+    return {
+        "question": {"id": question_id, "type": "completeness"},
+        "metrics": document_retrieval_metrics(
+            retrieved_doc_ids,
+            expected_doc_ids,
+        ),
+        "latency_ms": 1.0,
+        "error": None,
+    }
+
+
+def _write_records_and_summary(
+    results_path: Path,
+    summary_path: Path,
+    *,
+    record: dict,
+    retriever: str,
+) -> None:
+    results_path.write_text(json.dumps(record) + "\n", encoding="utf-8")
+    summary = aggregate_retrieval_records([record])
+    summary["retriever"] = retriever
+    summary_path.write_text(json.dumps(summary), encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -34,15 +34,15 @@ DEFAULT_QUESTIONS_PATH = (
 DEFAULT_CHUNKS_PATH = (
     PROJECT_ROOT / "outputs/enterprise_rag/mini_corpus_v0/chunks.jsonl"
 )
-DEFAULT_BM25_OUTPUT_DIR = PROJECT_ROOT / "outputs/enterprise_rag/retrieval/bm25_v0"
+DEFAULT_BM25_OUTPUT_DIR = PROJECT_ROOT / "outputs/enterprise_rag/retrieval/bm25_v1"
 DEFAULT_DENSE_OUTPUT_DIR = (
     PROJECT_ROOT
-    / "outputs/enterprise_rag/retrieval/dense_text_embedding_v4_d1024_v0"
+    / "outputs/enterprise_rag/retrieval/dense_text_embedding_v4_d1024_v1"
 )
 DEFAULT_EMBEDDING_CACHE_DIR = PROJECT_ROOT / "outputs/enterprise_rag/embedding_cache"
 DEFAULT_EMBEDDING_MODEL = "text-embedding-v4"
 DEFAULT_EMBEDDING_DIMENSIONS = 1024
-SCHEMA_VERSION = "enterprise_retrieval_v0"
+SCHEMA_VERSION = "enterprise_retrieval_v1"
 
 
 def run_enterprise_retrieval(

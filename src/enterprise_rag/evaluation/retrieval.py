@@ -17,7 +17,7 @@ def document_retrieval_metrics(
     *,
     recall_ks: Sequence[int] = DEFAULT_RECALL_KS,
 ) -> dict[str, Any]:
-    """Calculate document hits over the ranked chunk result list."""
+    """Calculate document coverage over the ranked chunk result list."""
     expected = {str(doc_id) for doc_id in expected_doc_ids}
     if not expected:
         raise ValueError("expected_doc_ids must not be empty")
@@ -32,12 +32,14 @@ def document_retrieval_metrics(
         ),
         None,
     )
-    metrics: dict[str, Any] = {
-        f"document_recall_at_{k}": any(
-            doc_id in expected for doc_id in retrieved_doc_ids[:k]
+    metrics: dict[str, Any] = {}
+    for k in recall_ks:
+        retrieved_expected = set(retrieved_doc_ids[:k]) & expected
+        metrics[f"document_hit_at_{k}"] = bool(retrieved_expected)
+        metrics[f"document_recall_at_{k}"] = len(retrieved_expected) / len(expected)
+        metrics[f"all_expected_documents_hit_at_{k}"] = (
+            retrieved_expected == expected
         )
-        for k in recall_ks
-    }
     metrics["first_relevant_rank"] = first_relevant_rank
     metrics["reciprocal_rank"] = (
         1.0 / first_relevant_rank if first_relevant_rank is not None else 0.0
@@ -70,14 +72,27 @@ def aggregate_retrieval_records(
         },
     }
     for k in recall_ks:
-        metric_name = f"document_recall_at_{k}"
-        summary[metric_name] = statistics.fmean(
-            bool(record["metrics"][metric_name]) for record in successful
+        hit_metric = f"document_hit_at_{k}"
+        recall_metric = f"document_recall_at_{k}"
+        all_hit_metric = f"all_expected_documents_hit_at_{k}"
+        summary[f"document_hit_rate_at_{k}"] = statistics.fmean(
+            bool(record["metrics"][hit_metric]) for record in successful
+        )
+        summary[f"mean_document_recall_at_{k}"] = statistics.fmean(
+            float(record["metrics"][recall_metric]) for record in successful
+        )
+        summary[f"all_expected_documents_hit_rate_at_{k}"] = statistics.fmean(
+            bool(record["metrics"][all_hit_metric]) for record in successful
         )
         summary[f"missed_question_ids_at_{k}"] = [
             str(record["question"]["id"])
             for record in successful
-            if not record["metrics"][metric_name]
+            if not record["metrics"][hit_metric]
+        ]
+        summary[f"incomplete_question_ids_at_{k}"] = [
+            str(record["question"]["id"])
+            for record in successful
+            if not record["metrics"][all_hit_metric]
         ]
 
     by_type: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -102,9 +117,16 @@ def _aggregate_group(
         ),
     }
     for k in recall_ks:
-        metric_name = f"document_recall_at_{k}"
-        result[metric_name] = statistics.fmean(
-            bool(record["metrics"][metric_name]) for record in records
+        result[f"document_hit_rate_at_{k}"] = statistics.fmean(
+            bool(record["metrics"][f"document_hit_at_{k}"]) for record in records
+        )
+        result[f"mean_document_recall_at_{k}"] = statistics.fmean(
+            float(record["metrics"][f"document_recall_at_{k}"])
+            for record in records
+        )
+        result[f"all_expected_documents_hit_rate_at_{k}"] = statistics.fmean(
+            bool(record["metrics"][f"all_expected_documents_hit_at_{k}"])
+            for record in records
         )
     return result
 

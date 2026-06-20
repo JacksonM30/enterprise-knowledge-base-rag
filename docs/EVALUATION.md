@@ -20,9 +20,8 @@ not gold chunk IDs. The first baseline therefore evaluates:
 
 Chunk-level recall should not be claimed until chunk labels are reviewed.
 
-The existing schema uses boolean document recall because every mini question
-has exactly one expected document. Task T-015 will replace that overloaded
-name with metrics that also work for multiple gold documents:
+Retrieval schema v1 uses metrics that retain their meaning for both single-
+and multi-gold questions:
 
 - document hit at k;
 - fraction of expected documents recalled at k;
@@ -69,7 +68,7 @@ question type.
 
 ```json
 {
-  "schema_version": "enterprise_retrieval_v0",
+  "schema_version": "enterprise_retrieval_v1",
   "question": {
     "id": "qst_0011",
     "text": "Question",
@@ -82,8 +81,11 @@ question type.
   },
   "retrieved_passages": [],
   "metrics": {
-    "document_recall_at_5": true,
-    "first_relevant_rank": 2
+    "document_hit_at_5": true,
+    "document_recall_at_5": 0.5,
+    "all_expected_documents_hit_at_5": false,
+    "first_relevant_rank": 2,
+    "reciprocal_rank": 0.5
   },
   "latency_ms": 0,
   "error": null
@@ -92,6 +94,22 @@ question type.
 
 Retrieved passage records must preserve `passage_id`, `doc_id`, title, text,
 complete passage metadata, retrieval score, rank, and retriever metadata.
+
+Aggregate summaries report `document_hit_rate_at_k`,
+`mean_document_recall_at_k`, and
+`all_expected_documents_hit_rate_at_k`. Repeated chunks from one document count
+once toward document recall.
+
+The original mini BM25/Dense v0 artifacts used a boolean field named
+`document_recall_at_k`. They are retained unchanged. The v1 artifacts were
+created offline from their saved rankings:
+
+```bash
+conda run -n LLM python \
+  -m enterprise_rag.runners.migrate_retrieval_artifacts
+```
+
+This migration does not run retrieval or call embedding/reranking APIs.
 
 ## Bad-case Categories
 
@@ -109,7 +127,7 @@ The 25-question mini set remains an implementation checkpoint. Formal work
 uses the 36-question core set first, then answers and evaluates the complete
 Confluence-only question set from the pinned revision.
 
-## BM25 v0 Baseline
+## BM25 Mini Baseline
 
 The first local baseline runs BM25 over 1036 chunks from 75 documents:
 
@@ -124,15 +142,15 @@ MRR   0.6924
 Artifacts:
 
 ```text
-outputs/enterprise_rag/retrieval/bm25_v0/results.jsonl
-outputs/enterprise_rag/retrieval/bm25_v0/summary.json
+outputs/enterprise_rag/retrieval/bm25_v1/results.jsonl
+outputs/enterprise_rag/retrieval/bm25_v1/summary.json
 ```
 
 The three R@10 misses are semantic questions. Manual inspection found the gold
 content in the corpus but substantial vocabulary differences between query and
 document, motivating a controlled dense retrieval comparison.
 
-## Dense v4 Baseline
+## Dense v4 Mini Baseline
 
 The controlled dense comparison uses the same questions, chunks, top-k values,
 and document-level metrics:
@@ -153,9 +171,9 @@ embedding cache is stored under `outputs/enterprise_rag/embedding_cache/`.
 Artifacts:
 
 ```text
-outputs/enterprise_rag/retrieval/dense_text_embedding_v4_d1024_v0/results.jsonl
-outputs/enterprise_rag/retrieval/dense_text_embedding_v4_d1024_v0/summary.json
-outputs/enterprise_rag/retrieval/dense_text_embedding_v4_d1024_v0/comparison_vs_bm25.json
+outputs/enterprise_rag/retrieval/dense_text_embedding_v4_d1024_v1/results.jsonl
+outputs/enterprise_rag/retrieval/dense_text_embedding_v4_d1024_v1/summary.json
+outputs/enterprise_rag/retrieval/dense_text_embedding_v4_d1024_v1/comparison_vs_bm25.json
 ```
 
 Dense recovered all three BM25 R@10 misses. It was not uniformly better at

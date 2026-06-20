@@ -10,29 +10,6 @@ This is the execution-control file for Enterprise Confluence RAG V1.
 
 ## Planned
 
-### T-015: Upgrade retrieval metrics to schema v1
-
-Status: todo
-Priority: P0
-Phase: 2
-Depends on: T-013
-Plan required: yes
-
-Why now:
-- Existing boolean document recall works for one gold document but cannot
-  correctly represent later multi-gold questions.
-
-Done when:
-- Per-question records expose document hit, document recall fraction,
-  all-expected-documents hit, first relevant rank, and reciprocal rank.
-- Aggregate summaries and comparison artifacts support the same metrics.
-- Existing single-gold results retain equivalent meaning.
-- Artifact schema migration is documented.
-
-Do not:
-- Do not add chunk-level relevance claims without reviewed chunk labels.
-- Do not mix core and advanced question results.
-
 ### T-014: Run Mini Hybrid retrieval
 
 Status: todo
@@ -413,6 +390,17 @@ Do not:
 - Do not claim support for unimplemented source types or upload.
 
 ## Done
+
+### T-015: Upgrade retrieval metrics to schema v1
+
+Status: done
+
+Result:
+- Per-question and aggregate metrics now distinguish any-hit, gold-document
+  recall fraction, and complete gold-document coverage.
+- Comparison artifacts report hit, fractional-recall, and completion changes.
+- Existing BM25/Dense rankings were migrated offline to v1 without model calls;
+  all single-gold aggregate values retained their previous meaning.
 
 ### T-013: Commit the current retrieval foundation
 
