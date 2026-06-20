@@ -46,6 +46,7 @@ def compare_retrieval_runs(
             "mrr": float(candidate_summary["mrr"]) - float(baseline_summary["mrr"]),
         },
         "changes": {},
+        "ranking_overlap": {},
     }
     for k in recall_ks:
         summary_metrics = (
@@ -80,6 +81,11 @@ def compare_retrieval_runs(
                 regressed_label="lost_question_ids",
             ),
         }
+        comparison["ranking_overlap"][f"at_{k}"] = _ranking_overlap(
+            baseline_records,
+            candidate_records,
+            k=k,
+        )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(
@@ -87,6 +93,65 @@ def compare_retrieval_runs(
         encoding="utf-8",
     )
     return comparison
+
+
+def _ranking_overlap(
+    baseline_records: dict[str, dict[str, Any]],
+    candidate_records: dict[str, dict[str, Any]],
+    *,
+    k: int,
+) -> dict[str, Any]:
+    per_question: dict[str, Any] = {}
+    passage_jaccards: list[float] = []
+    document_jaccards: list[float] = []
+    zero_passage_overlap: list[str] = []
+    for question_id in baseline_records:
+        baseline = baseline_records[question_id]
+        candidate = candidate_records[question_id]
+        baseline_passages = _ranked_passage_ids(baseline, k=k)
+        candidate_passages = _ranked_passage_ids(candidate, k=k)
+        baseline_documents = {
+            str(doc_id) for doc_id in baseline.get("retrieved_doc_ids", [])[:k]
+        }
+        candidate_documents = {
+            str(doc_id) for doc_id in candidate.get("retrieved_doc_ids", [])[:k]
+        }
+        passage_overlap = baseline_passages & candidate_passages
+        document_overlap = baseline_documents & candidate_documents
+        passage_jaccard = _jaccard(baseline_passages, candidate_passages)
+        document_jaccard = _jaccard(baseline_documents, candidate_documents)
+        passage_jaccards.append(passage_jaccard)
+        document_jaccards.append(document_jaccard)
+        if not passage_overlap:
+            zero_passage_overlap.append(question_id)
+        per_question[question_id] = {
+            "passage_overlap_count": len(passage_overlap),
+            "passage_jaccard": passage_jaccard,
+            "baseline_only_passage_ids": sorted(baseline_passages - candidate_passages),
+            "candidate_only_passage_ids": sorted(candidate_passages - baseline_passages),
+            "document_overlap_count": len(document_overlap),
+            "document_jaccard": document_jaccard,
+            "baseline_only_doc_ids": sorted(baseline_documents - candidate_documents),
+            "candidate_only_doc_ids": sorted(candidate_documents - baseline_documents),
+        }
+    return {
+        "mean_passage_jaccard": sum(passage_jaccards) / len(passage_jaccards),
+        "mean_document_jaccard": sum(document_jaccards) / len(document_jaccards),
+        "zero_passage_overlap_question_ids": zero_passage_overlap,
+        "per_question": per_question,
+    }
+
+
+def _ranked_passage_ids(record: dict[str, Any], *, k: int) -> set[str]:
+    return {
+        str(passage["passage_id"])
+        for passage in record.get("retrieved_passages", [])[:k]
+    }
+
+
+def _jaccard(left: set[str], right: set[str]) -> float:
+    union = left | right
+    return len(left & right) / len(union) if union else 1.0
 
 
 def _boolean_changes(

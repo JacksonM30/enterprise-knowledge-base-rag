@@ -66,6 +66,10 @@ conda run -n LLM python -m enterprise_rag.runners.run_enterprise_retrieval \
   --embedding-model text-embedding-v4 \
   --embedding-dimensions 1024 \
   --compare-bm25
+conda run -n LLM python -m enterprise_rag.runners.run_enterprise_retrieval \
+  --retriever hybrid \
+  --compare-bm25 \
+  --compare-dense
 ```
 
 Generated files remain ignored:

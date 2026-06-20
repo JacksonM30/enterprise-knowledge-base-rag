@@ -216,6 +216,85 @@ class RetrievalEvaluationTests(unittest.TestCase):
             self.assertEqual(second_model.query_count, 1)
             self.assertTrue(second_summary["embedding_cache_hit"])
 
+    def test_hybrid_runner_reuses_cache_and_records_rrf_provenance(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            questions_path, chunks_path = _write_fixture_inputs(root)
+            cache_dir = root / "cache"
+            seed_model = CountingEmbeddings(size=8)
+            run_enterprise_retrieval(
+                questions_path=questions_path,
+                chunks_path=chunks_path,
+                output_dir=root / "dense-seed",
+                retriever_name="dense",
+                top_k=10,
+                embedding_model_name="fake-v1",
+                embedding_dimensions=8,
+                embedding_cache_dir=cache_dir,
+                embedding_model=seed_model,
+                print_summary=False,
+            )
+            hybrid_model = CountingEmbeddings(size=8)
+
+            results_path, summary_path = run_enterprise_retrieval(
+                questions_path=questions_path,
+                chunks_path=chunks_path,
+                output_dir=root / "hybrid",
+                retriever_name="hybrid",
+                top_k=10,
+                embedding_model_name="fake-v1",
+                embedding_dimensions=8,
+                embedding_cache_dir=cache_dir,
+                embedding_model=hybrid_model,
+                hybrid_candidate_k=20,
+                hybrid_weights=(0.5, 0.5),
+                hybrid_rrf_k=60,
+                require_embedding_cache_hit=True,
+                print_summary=False,
+            )
+
+            result = json.loads(results_path.read_text(encoding="utf-8"))
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            self.assertEqual(hybrid_model.document_count, 0)
+            self.assertEqual(hybrid_model.query_count, 1)
+            self.assertTrue(summary["embedding_cache_hit"])
+            self.assertEqual(summary["component_candidate_k"], 20)
+            self.assertEqual(summary["weights"], [0.5, 0.5])
+            self.assertEqual(summary["rrf_k"], 60)
+            self.assertEqual(summary["component_retrievers"], ["bm25", "dense"])
+            self.assertEqual(
+                result["retrieved_passages"][0]["retrieval_metadata"]["fusion"],
+                "langchain_ensemble_rrf",
+            )
+            self.assertIn(
+                "doc_id",
+                result["retrieved_passages"][0]["metadata"],
+            )
+
+    def test_hybrid_runner_refuses_missing_required_corpus_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            questions_path, chunks_path = _write_fixture_inputs(root)
+            model = CountingEmbeddings(size=8)
+
+            with self.assertRaisesRegex(RuntimeError, "Refusing to embed corpus"):
+                run_enterprise_retrieval(
+                    questions_path=questions_path,
+                    chunks_path=chunks_path,
+                    output_dir=root / "hybrid",
+                    retriever_name="hybrid",
+                    top_k=10,
+                    embedding_model_name="fake-v1",
+                    embedding_dimensions=8,
+                    embedding_cache_dir=root / "missing-cache",
+                    embedding_model=model,
+                    require_embedding_cache_hit=True,
+                    print_summary=False,
+                )
+
+            self.assertEqual(model.document_count, 0)
+            self.assertEqual(model.query_count, 0)
+
     def test_comparison_reports_fixed_and_regressed_questions(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -309,6 +388,56 @@ class RetrievalEvaluationTests(unittest.TestCase):
             self.assertEqual(
                 comparison["metric_deltas"]["mean_document_recall_at_3"],
                 0.5,
+            )
+
+    def test_comparison_reports_passage_and_document_ranking_overlap(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            baseline_results = root / "baseline.jsonl"
+            candidate_results = root / "candidate.jsonl"
+            baseline_summary = root / "baseline_summary.json"
+            candidate_summary = root / "candidate_summary.json"
+            baseline_record = _comparison_record(
+                "q_overlap",
+                retrieved_doc_ids=["doc_a", "doc_b"],
+                expected_doc_ids=["doc_a"],
+                passage_ids=["passage_a", "passage_b"],
+            )
+            candidate_record = _comparison_record(
+                "q_overlap",
+                retrieved_doc_ids=["doc_a", "doc_c"],
+                expected_doc_ids=["doc_a"],
+                passage_ids=["passage_a", "passage_c"],
+            )
+            _write_records_and_summary(
+                baseline_results,
+                baseline_summary,
+                record=baseline_record,
+                retriever="baseline",
+            )
+            _write_records_and_summary(
+                candidate_results,
+                candidate_summary,
+                record=candidate_record,
+                retriever="candidate",
+            )
+
+            comparison = compare_retrieval_runs(
+                baseline_results_path=baseline_results,
+                candidate_results_path=candidate_results,
+                baseline_summary_path=baseline_summary,
+                candidate_summary_path=candidate_summary,
+                output_path=root / "comparison.json",
+            )
+
+            overlap = comparison["ranking_overlap"]["at_3"]
+            self.assertAlmostEqual(overlap["mean_passage_jaccard"], 1 / 3)
+            self.assertAlmostEqual(overlap["mean_document_jaccard"], 1 / 3)
+            details = overlap["per_question"]["q_overlap"]
+            self.assertEqual(details["passage_overlap_count"], 1)
+            self.assertEqual(
+                details["candidate_only_doc_ids"],
+                ["doc_c"],
             )
 
     def test_migration_recalculates_metrics_without_changing_rankings(self) -> None:
@@ -512,9 +641,15 @@ def _comparison_record(
     *,
     retrieved_doc_ids: list[str],
     expected_doc_ids: list[str],
+    passage_ids: list[str] | None = None,
 ) -> dict:
     return {
         "question": {"id": question_id, "type": "completeness"},
+        "retrieved_passages": [
+            {"passage_id": passage_id}
+            for passage_id in passage_ids or []
+        ],
+        "retrieved_doc_ids": retrieved_doc_ids,
         "metrics": document_retrieval_metrics(
             retrieved_doc_ids,
             expected_doc_ids,

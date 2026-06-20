@@ -181,3 +181,52 @@ every rank: `qst_0190` and `qst_0197` moved from the BM25 top 3 to dense ranks 9
 and 8 because semantically similar documents crowded the result list. This
 supports evaluating hybrid retrieval or reranking rather than replacing BM25
 without comparison.
+
+## Hybrid Mini Checkpoint
+
+The fixed Hybrid run combines BM25 and Dense with weighted reciprocal-rank
+fusion:
+
+```text
+BM25 candidate top 20
+Dense candidate top 20
+weights [0.5, 0.5]
+RRF c=60
+final top 10
+```
+
+The existing Dense corpus cache was reused. The run embedded 25 queries but did
+not re-embed the 1,036 corpus passages.
+
+```text
+                              BM25      Dense v4   Hybrid
+R@1                           0.60      0.76       0.80
+R@3                           0.76      0.92       0.88
+R@5                           0.76      0.92       1.00
+R@10                          0.88      1.00       1.00
+MRR                           0.6924    0.8428     0.8593
+mean query latency            ~5 ms     ~251 ms    ~262 ms
+```
+
+Compared with Dense, Hybrid moved `qst_0190` from rank 9 to rank 2 and
+`qst_0197` from rank 8 to rank 1. It also introduced ranking tradeoffs:
+`qst_0234` moved from rank 1 to rank 4, while `qst_0216` and `qst_0221` moved
+from rank 2 to rank 5. Hybrid therefore improved R@5 and MRR on this fixture but
+was not uniformly better at every cutoff.
+
+Ranking overlap is preserved in both comparison artifacts. Low passage overlap
+must be interpreted with document overlap: for `qst_0222`, Dense and Hybrid
+shared no top-five chunk IDs but both ranked the same gold document first.
+
+Artifacts:
+
+```text
+outputs/enterprise_rag/retrieval/hybrid_rrf_bm25_dense_v1/results.jsonl
+outputs/enterprise_rag/retrieval/hybrid_rrf_bm25_dense_v1/summary.json
+outputs/enterprise_rag/retrieval/hybrid_rrf_bm25_dense_v1/comparison_vs_bm25.json
+outputs/enterprise_rag/retrieval/hybrid_rrf_bm25_dense_v1/comparison_vs_dense.json
+```
+
+This is implementation evidence over 75 documents, not the formal retriever
+selection. No alternate weights, candidate depths, or RRF constants were
+tuned.

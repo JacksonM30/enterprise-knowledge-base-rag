@@ -10,28 +10,6 @@ This is the execution-control file for Enterprise Confluence RAG V1.
 
 ## Planned
 
-### T-014: Run Mini Hybrid retrieval
-
-Status: todo
-Priority: P1
-Phase: 2
-Depends on: T-015
-Plan required: yes
-
-Why now:
-- Hybrid exists as a component but has not been integrated into the artifact
-  runner or evaluated over the mini corpus.
-
-Done when:
-- The runner supports BM25, Dense, and Hybrid through the same interface.
-- Hybrid records RRF configuration and component provenance.
-- The 25-question run is compared against both existing baselines.
-- Fixed, regressed, overlapping, and divergent rankings are inspected.
-
-Do not:
-- Do not treat the 75-document result as the final retrieval choice.
-- Do not run the reranker in this task.
-
 ### T-016: Pin the formal dataset and core questions
 
 Status: todo
@@ -390,6 +368,20 @@ Do not:
 - Do not claim support for unimplemented source types or upload.
 
 ## Done
+
+### T-014: Run Mini Hybrid retrieval
+
+Status: done
+
+Result:
+- The common runner now supports fixed `20 + 20 -> RRF -> top 10` Hybrid
+  retrieval with complete component, cache, weight, and RRF provenance.
+- The 25-query run reused the Dense corpus cache and produced R@5 `1.00`, R@10
+  `1.00`, and MRR `0.8593`.
+- Comparison artifacts against BM25 and Dense preserve metric changes plus
+  passage/document ranking overlap and divergent cases.
+- Results remain a 75-document implementation checkpoint, not formal method
+  selection.
 
 ### T-015: Upgrade retrieval metrics to schema v1
 
