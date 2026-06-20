@@ -27,9 +27,14 @@ EnterpriseRAG-Bench release `v1.0.0`:
 19 Basic + 15 Semantic + 2 Intra-Document Reasoning
 ```
 
-Release assets, the question source, and generated selection artifacts must be
-versioned and hashed before formal results are produced. The complete corpus
-has not yet been materialized as the project's formal manifest or chunks.
+Release `v1.0.0`, both Confluence archives, and the 500-question source are
+pinned and hash-verified by `configs/enterprise_rag_release_v1.json`. The
+36-question core selection is generated deterministically under
+`outputs/enterprise_rag/formal_v1/`.
+
+All 36 unique core gold documents were verified present in the 5,189-document
+archive set. The complete corpus has not yet been materialized as the project's
+formal manifest or chunks.
 
 ## Source Policy
 

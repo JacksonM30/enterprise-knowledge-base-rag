@@ -1,0 +1,54 @@
+{
+  "schema_version": "enterprise_rag_release_config_v1",
+  "dataset": "onyx-dot-app/EnterpriseRAG-Bench",
+  "release_tag": "v1.0.0",
+  "tag_commit": "56ba6a62cb66bf0a68ff995b1c423680980bf70a",
+  "assets": [
+    {
+      "name": "confluence_slice_0001.zip",
+      "kind": "confluence_archive",
+      "url": "https://github.com/onyx-dot-app/EnterpriseRAG-Bench/releases/download/v1.0.0/confluence_slice_0001.zip",
+      "path": "data/raw/enterprise_rag/release_v1.0.0/confluence_slice_0001.zip",
+      "size_bytes": 22553881,
+      "sha256": "a79320d9c11b58c904ddc444f4b5c374ea1d9e6e3075974bcaea294c2a7e2eb5",
+      "expected_document_count": 5000
+    },
+    {
+      "name": "confluence_slice_0002.zip",
+      "kind": "confluence_archive",
+      "url": "https://github.com/onyx-dot-app/EnterpriseRAG-Bench/releases/download/v1.0.0/confluence_slice_0002.zip",
+      "path": "data/raw/enterprise_rag/release_v1.0.0/confluence_slice_0002.zip",
+      "size_bytes": 883322,
+      "sha256": "ecb4e395f710f0eef8332b1e27182c00223da847945a010c10078b3e0c693024",
+      "expected_document_count": 189
+    },
+    {
+      "name": "questions.jsonl",
+      "kind": "questions",
+      "url": "https://github.com/onyx-dot-app/EnterpriseRAG-Bench/releases/download/v1.0.0/questions.jsonl",
+      "path": "data/raw/enterprise_rag/release_v1.0.0/questions.jsonl",
+      "size_bytes": 764927,
+      "sha256": "f9524b9157cd43aae36b99333a124738804306ea6d07f332d49faa6d3d147905",
+      "expected_record_count": 500
+    }
+  ],
+  "core_question_selection": {
+    "source_types": [
+      "confluence"
+    ],
+    "gold_doc_count": 1,
+    "allowed_question_types": [
+      "basic",
+      "semantic",
+      "intra_document_reasoning"
+    ],
+    "expected_question_count": 36,
+    "expected_type_counts": {
+      "basic": 19,
+      "semantic": 15,
+      "intra_document_reasoning": 2
+    },
+    "output_path": "outputs/enterprise_rag/formal_v1/core_questions.jsonl",
+    "summary_output_path": "outputs/enterprise_rag/formal_v1/core_questions_summary.json"
+  }
+}

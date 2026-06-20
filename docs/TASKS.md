@@ -10,32 +10,6 @@ This is the execution-control file for Enterprise Confluence RAG V1.
 
 ## Planned
 
-### T-016: Pin the formal dataset and core questions
-
-Status: todo
-Priority: P0
-Phase: 3
-Depends on: T-013
-Plan required: yes
-
-Why now:
-- Upstream question counts and files have changed over time; formal results
-  require a reproducible revision.
-
-Done when:
-- EnterpriseRAG-Bench release `v1.0.0` asset URLs, sizes, and SHA256 digests
-  are recorded and verified.
-- The question source is downloaded or materialized under an ignored path and
-  hashed.
-- A deterministic config selects all 36 qualifying core questions:
-  19 Basic, 15 Semantic, and 2 Intra-Document Reasoning.
-- Every selected question is Confluence-only with exactly one expected
-  document.
-
-Do not:
-- Do not depend on an unversioned "latest" dataset.
-- Do not add advanced question types to the core selection.
-
 ### T-017: Build the full Confluence manifest
 
 Status: todo
@@ -368,6 +342,18 @@ Do not:
 - Do not claim support for unimplemented source types or upload.
 
 ## Done
+
+### T-016: Pin the formal dataset and core questions
+
+Status: done
+
+Result:
+- Release `v1.0.0`, tag commit, two Confluence archives, and the 500-question
+  release asset are pinned by URL, byte size, SHA256, and record count.
+- Deterministic rules produce 36 core questions: 19 Basic, 15 Semantic, and 2
+  Intra-Document Reasoning.
+- All 36 unique gold documents exist in the verified 5,189-document archive
+  set, and repeated runs produce identical artifact hashes.
 
 ### T-014: Run Mini Hybrid retrieval
 

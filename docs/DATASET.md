@@ -16,6 +16,7 @@ Official resources:
 - [GitHub repository](https://github.com/onyx-dot-app/EnterpriseRAG-Bench)
 - [Hugging Face dataset](https://huggingface.co/datasets/onyx-dot-app/EnterpriseRAG-Bench)
 - [Latest release downloads](https://github.com/onyx-dot-app/EnterpriseRAG-Bench/releases/latest)
+- [Pinned v1.0.0 release](https://github.com/onyx-dot-app/EnterpriseRAG-Bench/releases/tag/v1.0.0)
 - [Generation methodology](https://github.com/onyx-dot-app/EnterpriseRAG-Bench/blob/main/methodology.md)
 - [Leaderboard](https://huggingface.co/spaces/onyx-dot-app/EnterpriseRAG-Bench-Leaderboard)
 - [Paper: arXiv:2605.05253](https://arxiv.org/abs/2605.05253)
@@ -147,6 +148,45 @@ answer every question in the pinned revision whose `source_types` is exactly
 Confluence. This is still a Confluence-subset evaluation, not a full
 500K-document or mixed-source benchmark run. See
 [CONFLUENCE_V1.md](CONFLUENCE_V1.md).
+
+## Pinned V1 Revision
+
+The formal project input is now pinned to GitHub release `v1.0.0`, whose tag
+points to commit:
+
+```text
+56ba6a62cb66bf0a68ff995b1c423680980bf70a
+```
+
+The release assets are verified against the tracked contract in
+`configs/enterprise_rag_release_v1.json`:
+
+| Asset | Size | SHA256 | Records |
+| --- | ---: | --- | ---: |
+| `confluence_slice_0001.zip` | 22,553,881 | `a79320d9...e2eb5` | 5,000 docs |
+| `confluence_slice_0002.zip` | 883,322 | `ecb4e395...93024` | 189 docs |
+| `questions.jsonl` | 764,927 | `f9524b91...47905` | 500 questions |
+
+`questions.jsonl` is a release asset rather than a file in the tagged source
+tree. The formal core is selected mechanically from that asset:
+
+```text
+source_types == ["confluence"]
+expected_doc_ids count == 1
+question_type in {basic, semantic, intra_document_reasoning}
+```
+
+This produces exactly 36 questions: 19 Basic, 15 Semantic, and 2
+Intra-Document Reasoning. It preserves all 25 mini questions and adds 11. The
+selection artifact has SHA256
+`df214c1ee7c4c7e34ac26a3f3626146ae4ff35920792f9e715efdb7f2df443a1`.
+
+Ignored outputs:
+
+```text
+outputs/enterprise_rag/formal_v1/core_questions.jsonl
+outputs/enterprise_rag/formal_v1/core_questions_summary.json
+```
 
 ## Limitations and Claim Boundary
 

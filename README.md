@@ -60,6 +60,7 @@ python -m pip install -e . --no-build-isolation
 ```bash
 conda run -n LLM python -m enterprise_rag.runners.build_enterprise_rag_mini_corpus
 conda run -n LLM python -m enterprise_rag.runners.build_enterprise_rag_chunks
+conda run -n LLM python -m enterprise_rag.runners.pin_enterprise_rag_dataset
 conda run -n LLM python -m enterprise_rag.runners.run_enterprise_retrieval
 conda run -n LLM python -m enterprise_rag.runners.run_enterprise_retrieval \
   --retriever dense \
