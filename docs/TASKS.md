@@ -10,56 +10,6 @@ This is the execution-control file for Enterprise Confluence RAG V1.
 
 ## Planned
 
-### T-018: Implement and audit Chunking V1
-
-Status: todo
-Priority: P0
-Phase: 3
-Depends on: T-017
-Plan required: yes
-
-Why now:
-- Full-corpus inspection found 961 title-only first chunks. The formal chunk
-  contract must be fixed before embedding.
-
-Done when:
-- The first non-empty title line is excluded from body splitting but retained
-  as metadata.
-- Recursive character splitting remains fixed at `1000/150`.
-- Chunks record document hash, chunk hash, corpus version, chunker version,
-  source offsets, and stable IDs.
-- An audit reports counts and length distribution and confirms no empty or
-  title-only chunks.
-- Repeated builds produce identical IDs and hashes.
-- A small human sanity review finds no systematic boundary defect.
-
-Do not:
-- Do not infer uncertain headings.
-- Do not perform generic short-chunk merging.
-- Do not compare many chunk-size/overlap combinations.
-
-### T-019: Run full-corpus BM25
-
-Status: todo
-Priority: P0
-Phase: 3
-Depends on: T-015, T-016, T-018
-Plan required: yes
-
-Why now:
-- BM25 validates the formal corpus and evaluation loop without embedding cost.
-
-Done when:
-- BM25 runs over all formal chunks and the 36 core questions.
-- Artifacts preserve metrics, ranks, retrieved chunks/documents, and latency.
-- Misses and suspicious hits are categorized for corpus, chunking, lexical
-  mismatch, or ranking problems.
-- Evidence is available for the embedding-input discussion.
-
-Do not:
-- Do not tune chunking solely to improve aggregate BM25.
-- Do not begin full Dense embedding.
-
 ### T-020: Decide the embedding input contract
 
 Status: todo
@@ -73,7 +23,8 @@ Why now:
   `chunk_text` and `title + chunk_text`.
 
 Done when:
-- The tradeoff is documented using Chunking V1 and full BM25 bad cases.
+- The tradeoff is documented using Chunking V1, full BM25 results, and
+  top-20 misses.
 - If evidence warrants an experiment, one bounded mini-corpus comparison is
   planned and run.
 - `DECISIONS.md` records the selected template and revisit trigger.
@@ -145,12 +96,16 @@ Why now:
 
 Done when:
 - All three methods run over the 36 core questions.
-- Results include top-k metrics, candidate recall at 20, MRR, latency, and
-  fixed/regressed questions.
+- All methods preserve and evaluate their original top-20 chunk candidates.
+- Mean candidate document recall at 20 is the headline selection metric.
+- Gold-document chunk hits, other top-k metrics, MRR, latency, and
+  fixed/regressed questions remain available as diagnostic evidence.
 - One first-stage retriever is selected with a written bad-case rationale.
 
 Do not:
-- Do not select by one aggregate metric alone.
+- Do not combine document coverage and gold chunk count into a custom score.
+- Do not interpret repeated chunks from a gold document as verified answer
+  evidence.
 - Do not collapse mini and formal results.
 
 ### T-010: Evaluate Qwen3 reranking
@@ -167,13 +122,18 @@ Why now:
 
 Done when:
 - Three to five paid calls are inspected before the complete run.
-- All 36 core questions compare initial candidates and reranked results.
-- Artifacts preserve rank changes, candidate/final metrics, latency, token
-  usage, request ID, and failures.
-- Regressions and candidate-pool misses are distinguished.
+- All 36 core questions pass the selected retriever's original top 20 chunks
+  to the reranker and compare them with the final top five.
+- Candidate and final records preserve document coverage and gold-document
+  chunk hits without deduplicating or backfilling either ranked list.
+- Artifacts preserve rank changes, latency, token usage, request ID, and
+  failures.
+- Candidate-pool misses, reranking regressions, and same-document chunk
+  concentration are distinguished.
 
 Do not:
 - Do not rerank BM25, Dense, and Hybrid separately.
+- Do not optimize for gold-document chunk count as if it were evidence recall.
 - Do not enable silent fallback in formal evaluation.
 
 ### T-007: Generate answers with chunk citations
@@ -190,13 +150,16 @@ Why now:
 
 Done when:
 - All 36 core questions produce an answer and `cited_chunk_ids`.
-- Records preserve context, retrieval/rerank trace, prompt/model version, and
-  stage latency.
+- The final top-five chunks are passed unchanged as generation context.
+- Records preserve context, retrieval/rerank trace, cited chunk IDs, unique
+  cited source document IDs, prompt/model version, and stage latency.
 - Citation IDs are constrained to supplied context.
 - Three to five examples are inspected before the complete paid run.
 
 Do not:
 - Do not change the retrieval pipeline during generation evaluation.
+- Do not treat a cited gold document as proof that the cited chunk supports the
+  answer.
 - Do not hide parse or provider failures.
 
 ### T-023: Evaluate answers and citations with two tracks
@@ -212,8 +175,10 @@ Why now:
 
 Done when:
 - A separate task decision fixes the judge model and rubric versions.
-- An independent LLM judge scores correctness, answer-fact completeness, and
-  citation support.
+- An independent LLM judge scores answer correctness and answer-fact
+  completeness.
+- Citation evaluation separately checks cited-ID validity, gold-document
+  association, and whether the cited chunk actually supports the answer.
 - The user manually reviews all 36 records.
 - Artifacts preserve automatic scores, human scores, comments, and
   disagreements.
@@ -221,6 +186,8 @@ Done when:
 
 Do not:
 - Do not use the answer-generation profile as its own judge.
+- Do not use answer quality to retroactively label retrieved chunks as gold
+  evidence.
 - Do not report unsupported aggregate accuracy.
 
 ### T-024: Expand retrieval to all Confluence-only questions
@@ -319,6 +286,37 @@ Do not:
 - Do not claim support for unimplemented source types or upload.
 
 ## Done
+
+### T-019: Run full-corpus BM25
+
+Status: done
+
+Result:
+- Local BM25 ran over 68,625 formal chunks and all 36 core questions with
+  original top-20 chunk rankings; all questions completed without errors.
+- Gold document recall was `0.2778` at 1, `0.4167` at 3 and 5, `0.4444` at 10,
+  and `0.5000` at 20.
+- Mean gold chunk hits at 20 was `0.6111`: 18 questions had no gold chunk, 15
+  had one, two had two, and one had three.
+- The run preserves repeated chunks in their original ranks. Document recall
+  counts each gold document once, while gold chunk hits remain a diagnostic
+  count rather than evidence recall.
+- The 18 top-20 misses were listed and checked for artifact integrity only; no
+  evidence-level labels or chunking changes were introduced.
+
+### T-018: Implement and audit Chunking V1
+
+Status: done
+
+Result:
+- Formal title exclusion with fixed recursive `1000/150` splitting produced
+  68,625 chunks from all 5,189 documents.
+- Strict absolute offsets, document hashes, chunk hashes, and stable ordinal
+  IDs passed with zero integrity errors; repeated builds produced chunks
+  SHA256 `b65a2a188b06a87a578674f803f3dc2a62a47a968f3b77c1843cc8fd89f7f27d`.
+- The deterministic 18-document review sample found no title leakage, content
+  loss, or offset defect. Low-frequency short boundary fragments remain an
+  explicit observation; T-019 did not provide evidence to merge or retune them.
 
 ### T-017: Build the full Confluence manifest
 

@@ -29,11 +29,12 @@ def _chunk_record() -> dict:
         "char_count": 59,
         "token_count": None,
         "content_hash": "abc123",
+        "chunk_content_hash": "chunk123",
+        "source_start_char": 100,
+        "source_end_char": 159,
         "metadata": {
             "corpus_name": "fixture",
             "role": "gold",
-            "source_start_char": 100,
-            "source_end_char": 159,
         },
     }
 
@@ -50,6 +51,7 @@ class PassageAdapterTests(unittest.TestCase):
         self.assertEqual(passage.metadata["chunk_index"], 2)
         self.assertEqual(passage.metadata["source_start_char"], 100)
         self.assertEqual(passage.metadata["content_hash"], "abc123")
+        self.assertEqual(passage.metadata["chunk_content_hash"], "chunk123")
 
     def test_langchain_metadata_round_trip_is_lossless(self) -> None:
         passage = passage_from_chunk_record(_chunk_record())

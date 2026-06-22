@@ -153,6 +153,21 @@ does not perform general short-chunk merging. After title separation, a small
 sanity review and full BM25 run determine whether there is evidence of a real
 chunking failure. Without such evidence, `1000/150` is frozen for V1.
 
+Implemented T-018 results:
+
+```text
+5,189 documents
+68,625 chunks
+0 empty, title-only, missing-document, offset, or hash errors
+156 chunks below 100 characters
+```
+
+Two builds produced identical chunk, summary, and audit hashes. An
+18-document length-stratified/core-gold review found no title leakage, content
+loss, or systematic offset defect. Low-frequency short punctuation fragments
+remain documented for retrieval bad-case inspection rather than being merged
+or tuned away without evidence.
+
 The formal chunk artifact should distinguish:
 
 - source document `content_hash`;

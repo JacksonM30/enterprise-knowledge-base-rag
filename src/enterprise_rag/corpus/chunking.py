@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
@@ -14,6 +17,12 @@ DEFAULT_CHUNK_SIZE = 1000
 DEFAULT_CHUNK_OVERLAP = 150
 DEFAULT_SEPARATORS = ["\n\n", "\n", ". ", " ", ""]
 DEFAULT_SPLITTER_NAME = "langchain_recursive_character"
+TITLE_HANDLING_PRESERVE = "preserve"
+TITLE_HANDLING_EXCLUDE_FIRST_NON_EMPTY_LINE = "exclude_first_non_empty_line"
+VALID_TITLE_HANDLING = {
+    TITLE_HANDLING_PRESERVE,
+    TITLE_HANDLING_EXCLUDE_FIRST_NON_EMPTY_LINE,
+}
 
 
 @dataclass(frozen=True)
@@ -23,6 +32,8 @@ class ChunkingConfig:
     chunk_size: int = DEFAULT_CHUNK_SIZE
     chunk_overlap: int = DEFAULT_CHUNK_OVERLAP
     separators: tuple[str, ...] = tuple(DEFAULT_SEPARATORS)
+    title_handling: str = TITLE_HANDLING_PRESERVE
+    include_config_metadata: bool = True
 
 
 @dataclass(frozen=True)
@@ -40,6 +51,9 @@ class DocumentChunk:
     char_count: int
     token_count: int | None
     content_hash: str
+    chunk_content_hash: str
+    source_start_char: int
+    source_end_char: int
     metadata: dict[str, Any]
 
     def to_jsonable(self) -> dict[str, Any]:
@@ -55,6 +69,9 @@ class DocumentChunk:
             "char_count": self.char_count,
             "token_count": self.token_count,
             "content_hash": self.content_hash,
+            "chunk_content_hash": self.chunk_content_hash,
+            "source_start_char": self.source_start_char,
+            "source_end_char": self.source_end_char,
             "metadata": self.metadata,
         }
 
@@ -84,11 +101,16 @@ def build_chunks_from_manifest(
 ) -> list[DocumentChunk]:
     """Read raw source files from manifest records and return chunk records."""
     effective_config = config or ChunkingConfig()
+    if effective_config.title_handling not in VALID_TITLE_HANDLING:
+        raise ValueError(
+            f"Unsupported title_handling: {effective_config.title_handling}"
+        )
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=effective_config.chunk_size,
         chunk_overlap=effective_config.chunk_overlap,
         separators=list(effective_config.separators),
         length_function=len,
+        add_start_index=True,
     )
 
     chunks: list[DocumentChunk] = []
@@ -119,16 +141,51 @@ def chunk_manifest_record(
     if not full_source_path.exists():
         raise FileNotFoundError(f"Manifest source_path does not exist: {source_path}")
 
-    text = full_source_path.read_text(encoding="utf-8")
-    split_texts = [chunk for chunk in splitter.split_text(text) if chunk.strip()]
-    if not split_texts and text.strip():
-        split_texts = [text]
+    source_bytes = full_source_path.read_bytes()
+    actual_content_hash = hashlib.sha256(source_bytes).hexdigest()
+    expected_content_hash = str(manifest["content_hash"])
+    if actual_content_hash != expected_content_hash:
+        raise ValueError(
+            f"Manifest content_hash mismatch for {source_path}: "
+            f"expected {expected_content_hash}, found {actual_content_hash}"
+        )
+    try:
+        source_text = source_bytes.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"Source document is not valid UTF-8: {source_path}") from exc
 
-    source_offsets = find_chunk_offsets(text, split_texts)
+    split_input, input_start_char = chunking_input(
+        source_text,
+        title_handling=config.title_handling,
+    )
+    documents = splitter.create_documents([split_input])
+    if not documents and split_input.strip():
+        raise ValueError(f"No chunks produced for non-empty source: {source_path}")
+
     base_metadata = dict(manifest.get("metadata") or {})
+    if config.include_config_metadata:
+        base_metadata |= {
+            "splitter": DEFAULT_SPLITTER_NAME,
+            "chunk_size": config.chunk_size,
+            "chunk_overlap": config.chunk_overlap,
+            "separators": list(config.separators),
+            "title_handling": config.title_handling,
+        }
     records: list[DocumentChunk] = []
-    for index, chunk_text in enumerate(split_texts):
-        start_char, end_char = source_offsets[index]
+    for index, document in enumerate(documents):
+        chunk_text = document.page_content
+        relative_start = document.metadata.get("start_index")
+        if not isinstance(relative_start, int) or relative_start < 0:
+            raise ValueError(
+                f"Invalid chunk start index for {source_path} chunk {index}: "
+                f"{relative_start!r}"
+            )
+        start_char = input_start_char + relative_start
+        end_char = start_char + len(chunk_text)
+        if source_text[start_char:end_char] != chunk_text:
+            raise ValueError(
+                f"Chunk offset mismatch for {source_path} chunk {index}"
+            )
         records.append(
             DocumentChunk(
                 chunk_id=f"{manifest['doc_id']}::chunk_{index:04d}",
@@ -141,41 +198,62 @@ def chunk_manifest_record(
                 text=chunk_text,
                 char_count=len(chunk_text),
                 token_count=None,
-                content_hash=str(manifest["content_hash"]),
-                metadata=base_metadata
-                | {
-                    "splitter": DEFAULT_SPLITTER_NAME,
-                    "chunk_size": config.chunk_size,
-                    "chunk_overlap": config.chunk_overlap,
-                    "separators": list(config.separators),
-                    "source_start_char": start_char,
-                    "source_end_char": end_char,
-                },
+                content_hash=expected_content_hash,
+                chunk_content_hash=hashlib.sha256(
+                    chunk_text.encode("utf-8")
+                ).hexdigest(),
+                source_start_char=start_char,
+                source_end_char=end_char,
+                metadata=base_metadata,
             )
         )
     return records
 
 
-def find_chunk_offsets(source_text: str, chunks: list[str]) -> list[tuple[int, int]]:
-    """Best-effort monotonic source offsets for possibly overlapping chunks."""
-    offsets: list[tuple[int, int]] = []
-    search_start = 0
-    for chunk in chunks:
-        start = source_text.find(chunk, search_start)
-        if start == -1:
-            start = source_text.find(chunk)
-        if start == -1:
-            start = search_start
-        end = start + len(chunk)
-        offsets.append((start, end))
-        search_start = max(start + 1, end - min(50, len(chunk)))
-    return offsets
+def chunking_input(source_text: str, *, title_handling: str) -> tuple[str, int]:
+    """Return splitter input and its absolute starting offset in the source."""
+    if title_handling == TITLE_HANDLING_PRESERVE:
+        return source_text, 0
+    if title_handling != TITLE_HANDLING_EXCLUDE_FIRST_NON_EMPTY_LINE:
+        raise ValueError(f"Unsupported title_handling: {title_handling}")
+
+    offset = 0
+    for line in source_text.splitlines(keepends=True):
+        offset += len(line)
+        if line.strip():
+            body = source_text[offset:]
+            if not body.strip():
+                raise ValueError("Source document has no body after title exclusion")
+            return body, offset
+    raise ValueError("Source document has no non-empty title line")
 
 
 def write_chunks_jsonl(chunks: Iterable[DocumentChunk], path: Path) -> Path:
-    """Write chunk records as JSONL."""
+    """Atomically write deterministic compact chunk JSONL."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as handle:
-        for chunk in chunks:
-            handle.write(json.dumps(chunk.to_jsonable(), ensure_ascii=False) + "\n")
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".part",
+            delete=False,
+        ) as temporary:
+            temporary_path = Path(temporary.name)
+            for chunk in chunks:
+                temporary.write(
+                    (
+                        json.dumps(
+                            chunk.to_jsonable(),
+                            ensure_ascii=False,
+                            separators=(",", ":"),
+                        )
+                        + "\n"
+                    ).encode("utf-8")
+                )
+        os.replace(temporary_path, path)
+        temporary_path = None
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
     return path

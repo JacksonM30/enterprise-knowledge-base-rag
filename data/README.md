@@ -26,3 +26,9 @@ Build the formal raw corpus and deterministic manifest with:
 ```bash
 conda run -n LLM python -m enterprise_rag.runners.build_enterprise_rag_formal_corpus
 ```
+
+Build and audit formal Chunking V1 with:
+
+```bash
+conda run -n LLM python -m enterprise_rag.runners.build_enterprise_rag_formal_chunks
+```

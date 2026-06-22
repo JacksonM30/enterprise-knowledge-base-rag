@@ -31,8 +31,13 @@ formal corpus manifest is materialized:
 - inspectable retrieval artifacts and embedding cache.
 - 5,189 unchanged Confluence sources with a deterministic, versioned manifest
   covering all 36 core gold documents.
+- 68,625 formally audited chunks with title exclusion, strict source offsets,
+  and deterministic document/chunk hashes.
+- full-corpus BM25 over all 36 core questions, preserving original top-20
+  chunks and reaching gold document recall@20 of `0.50`.
 
-The next Phase 3 gate is formal title/body chunking and audit under T-018.
+Phase 3 is complete. The next gate is T-020: decide whether the formal Dense
+index embeds `chunk_text` or `title + chunk_text`.
 
 ## Phase 1: Foundation Checkpoint
 
@@ -70,7 +75,7 @@ Exit gate:
 - All core gold documents exist.
 - No empty or title-only chunks remain.
 - Repeated builds produce stable chunk IDs and hashes.
-- Full-corpus BM25 artifacts and bad cases are available.
+- Full-corpus BM25 artifacts and top-20 misses are available.
 
 ## Phase 4: Embedding Contract and Persistence
 

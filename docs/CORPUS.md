@@ -43,7 +43,7 @@ document IDs, covers all 36 core gold documents, and has SHA256:
 Each manifest record contains only document-level fields plus an `archive_id`
 and archive member path. Corpus/release identity and the two archive
 definitions are stored once in `manifest_summary.json`. Formal chunks remain
-planned under T-018.
+separate generated artifacts.
 
 ## Source Policy
 
@@ -81,10 +81,15 @@ text
 char_count
 token_count
 content_hash
+chunk_content_hash
+source_start_char
+source_end_char
 metadata
 ```
 
 Chunk IDs use `doc_id::chunk_0000` and serve as citation IDs.
+They are deterministic within the fixed corpus/chunker version, but are not
+promised to survive edits to a source document.
 
 ## Current Chunking Baseline
 
@@ -96,13 +101,39 @@ Chunk IDs use `doc_id::chunk_0000` and serve as citation IDs.
 - `heading_path=[]` until high-confidence structure detection is justified by
   retrieval bad cases.
 
-Dry inspection of all 5,189 source documents estimated 69,883 chunks and found
-961 first chunks containing only a title. Formal Chunking V1 will therefore
-separate the first non-empty title line from the body before applying the same
-`1000/150` splitter. This is a planned correction, not current behavior.
+Formal Chunking V1 separates the first non-empty title line from the body and
+applies the same `1000/150` splitter. It produced:
 
-V1 does not include broad parameter tuning, uncertain heading inference, or
-general short-chunk merging. See `CONFLUENCE_V1.md` and decision D-006.
+```text
+5,189 chunked documents
+68,625 chunks
+107 MB chunks.jsonl
+min / p50 / p90 / max chars: 1 / 825 / 988 / 1000
+156 chunks below 100 chars
+1,363 chunks below 200 chars
+```
+
+The chunks artifact SHA256 is:
+
+```text
+b65a2a188b06a87a578674f803f3dc2a62a47a968f3b77c1843cc8fd89f7f27d
+```
+
+All source offsets map exactly back to raw text. Empty, title-only, missing
+document, duplicate-ID, offset, document-hash, and chunk-hash error counts are
+zero. An 18-document deterministic review sample found no title leakage,
+content loss, or systematic offset defect.
+
+Short chunks remain an observation rather than an automatic error. Most
+inspected examples were real terminal labels or short source sections; one
+punctuation-only fragment and a few punctuation-leading boundaries remain from
+the fixed splitter. T-019 will show whether they create retrieval bad cases.
+
+Global corpus, chunker, and splitter identity lives in
+`chunks_summary.json`. Chunk rows contain only chunk/document-level fields and
+manifest provenance. V1 does not include broad parameter tuning, uncertain
+heading inference, or general short-chunk merging. See `CONFLUENCE_V1.md` and
+decision D-006.
 
 ## Retrieval Adapter
 
@@ -114,7 +145,7 @@ Passage(
     text=chunk["text"],
     title=chunk["title"],
     metadata={
-        # all document, chunk, splitter, and source-offset metadata
+        # all document, chunk, provenance, and source-offset metadata
     },
 )
 ```

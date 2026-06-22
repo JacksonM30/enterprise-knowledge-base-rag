@@ -51,7 +51,55 @@ class RetrievalEvaluationTests(unittest.TestCase):
         )
 
         self.assertEqual(metrics["document_recall_at_3"], 0.5)
+        self.assertEqual(metrics["gold_chunk_hits_at_3"], 2)
         self.assertFalse(metrics["all_expected_documents_hit_at_3"])
+
+    def test_cutoff_20_preserves_document_recall_and_gold_chunk_hits(self) -> None:
+        retrieved_doc_ids = [
+            "doc_gold",
+            "doc_gold",
+            *[f"doc_other_{index}" for index in range(18)],
+        ]
+        metrics = document_retrieval_metrics(
+            retrieved_doc_ids,
+            ["doc_gold"],
+            recall_ks=(1, 20),
+        )
+
+        self.assertEqual(metrics["document_recall_at_20"], 1.0)
+        self.assertEqual(metrics["gold_chunk_hits_at_20"], 2)
+
+        record = {
+            "question": {"id": "q1", "type": "basic"},
+            "metrics": metrics,
+            "latency_ms": 1.0,
+            "error": None,
+        }
+        summary = aggregate_retrieval_records([record], recall_ks=(1, 20))
+
+        self.assertEqual(summary["mean_document_recall_at_20"], 1.0)
+        self.assertEqual(summary["mean_gold_chunk_hits_at_20"], 2.0)
+        self.assertEqual(
+            summary["question_type_breakdown"]["basic"][
+                "mean_gold_chunk_hits_at_20"
+            ],
+            2.0,
+        )
+
+    def test_runner_rejects_top_k_below_custom_metric_cutoff(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            questions_path, chunks_path = _write_fixture_inputs(root)
+
+            with self.assertRaisesRegex(ValueError, "top_k must be at least 20"):
+                run_enterprise_retrieval(
+                    questions_path=questions_path,
+                    chunks_path=chunks_path,
+                    output_dir=root / "output",
+                    top_k=10,
+                    recall_ks=(1, 20),
+                    print_summary=False,
+                )
 
     def test_aggregate_summary_includes_misses_and_question_types(self) -> None:
         records = [

@@ -34,11 +34,15 @@ def document_retrieval_metrics(
     )
     metrics: dict[str, Any] = {}
     for k in recall_ks:
-        retrieved_expected = set(retrieved_doc_ids[:k]) & expected
+        ranked_doc_ids = retrieved_doc_ids[:k]
+        retrieved_expected = set(ranked_doc_ids) & expected
         metrics[f"document_hit_at_{k}"] = bool(retrieved_expected)
         metrics[f"document_recall_at_{k}"] = len(retrieved_expected) / len(expected)
         metrics[f"all_expected_documents_hit_at_{k}"] = (
             retrieved_expected == expected
+        )
+        metrics[f"gold_chunk_hits_at_{k}"] = sum(
+            doc_id in expected for doc_id in ranked_doc_ids
         )
     metrics["first_relevant_rank"] = first_relevant_rank
     metrics["reciprocal_rank"] = (
@@ -84,6 +88,10 @@ def aggregate_retrieval_records(
         summary[f"all_expected_documents_hit_rate_at_{k}"] = statistics.fmean(
             bool(record["metrics"][all_hit_metric]) for record in successful
         )
+        summary[f"mean_gold_chunk_hits_at_{k}"] = statistics.fmean(
+            int(record["metrics"][f"gold_chunk_hits_at_{k}"])
+            for record in successful
+        )
         summary[f"missed_question_ids_at_{k}"] = [
             str(record["question"]["id"])
             for record in successful
@@ -126,6 +134,10 @@ def _aggregate_group(
         )
         result[f"all_expected_documents_hit_rate_at_{k}"] = statistics.fmean(
             bool(record["metrics"][f"all_expected_documents_hit_at_{k}"])
+            for record in records
+        )
+        result[f"mean_gold_chunk_hits_at_{k}"] = statistics.fmean(
+            int(record["metrics"][f"gold_chunk_hits_at_{k}"])
             for record in records
         )
     return result

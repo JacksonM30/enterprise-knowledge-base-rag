@@ -26,10 +26,18 @@ and multi-gold questions:
 - document hit at k;
 - fraction of expected documents recalled at k;
 - whether all expected documents were found at k;
+- number of retrieved chunks belonging to expected documents;
 - first relevant rank and reciprocal rank.
 
 `k` refers to ranked chunks. Repeated chunks from one document do not increase
-document recall.
+document recall, but they are all counted by `gold_chunk_hits_at_k`. The ranked
+candidate list itself is never deduplicated or backfilled.
+
+`document_recall_at_k` is gold document recall: the expected document IDs are
+the benchmark's gold document IDs. It is a candidate-coverage signal, not proof
+that a retrieved chunk contains the answer evidence. `gold_chunk_hits_at_k`
+records concentration on gold documents as a secondary diagnostic and is not
+treated as evidence recall.
 
 ## V1 Evaluation Stages
 
@@ -84,6 +92,7 @@ question type.
     "document_hit_at_5": true,
     "document_recall_at_5": 0.5,
     "all_expected_documents_hit_at_5": false,
+    "gold_chunk_hits_at_5": 2,
     "first_relevant_rank": 2,
     "reciprocal_rank": 0.5
   },
@@ -97,8 +106,9 @@ complete passage metadata, retrieval score, rank, and retriever metadata.
 
 Aggregate summaries report `document_hit_rate_at_k`,
 `mean_document_recall_at_k`, and
-`all_expected_documents_hit_rate_at_k`. Repeated chunks from one document count
-once toward document recall.
+`all_expected_documents_hit_rate_at_k`, plus
+`mean_gold_chunk_hits_at_k` as a diagnostic. Repeated chunks from one document
+count once toward document recall and individually toward gold chunk hits.
 
 The original mini BM25/Dense v0 artifacts used a boolean field named
 `document_recall_at_k`. They are retained unchanged. The v1 artifacts were
@@ -126,6 +136,33 @@ This migration does not run retrieval or call embedding/reranking APIs.
 The 25-question mini set remains an implementation checkpoint. Formal work
 uses the 36-question core set first, then answers and evaluates the complete
 Confluence-only question set from the pinned revision.
+
+## Formal BM25 Baseline
+
+The formal local baseline runs BM25 over all 68,625 Chunking V1 passages and
+the 36 core questions. It returns the original top 20 chunks without
+document-level deduplication or backfilling.
+
+```text
+gold document recall@1    0.2778
+gold document recall@3    0.4167
+gold document recall@5    0.4167
+gold document recall@10   0.4444
+gold document recall@20   0.5000
+mean gold chunk hits@20   0.6111
+```
+
+All 36 questions completed without errors. At top 20, 18 questions had no gold
+chunk, 15 had one, two had two, and one had three. The misses were checked only
+for artifact integrity; this run does not label answer-bearing chunks or claim
+evidence recall.
+
+Artifacts:
+
+```text
+outputs/enterprise_rag/retrieval/formal_bm25_v1/results.jsonl
+outputs/enterprise_rag/retrieval/formal_bm25_v1/summary.json
+```
 
 ## BM25 Mini Baseline
 

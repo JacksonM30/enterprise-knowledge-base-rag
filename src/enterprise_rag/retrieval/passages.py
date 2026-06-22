@@ -19,6 +19,9 @@ CHUNK_METADATA_FIELDS = (
     "char_count",
     "token_count",
     "content_hash",
+    "chunk_content_hash",
+    "source_start_char",
+    "source_end_char",
 )
 
 

@@ -60,6 +60,7 @@ def run_enterprise_retrieval(
     output_dir: Path,
     retriever_name: str = "bm25",
     top_k: int = 10,
+    recall_ks: tuple[int, ...] = DEFAULT_RECALL_KS,
     print_summary: bool = True,
     embedding_model_name: str = DEFAULT_EMBEDDING_MODEL,
     embedding_dimensions: int = DEFAULT_EMBEDDING_DIMENSIONS,
@@ -71,8 +72,10 @@ def run_enterprise_retrieval(
     require_embedding_cache_hit: bool = False,
 ) -> tuple[Path, Path]:
     """Run one retrieval baseline and write per-question and summary artifacts."""
-    if top_k < max(DEFAULT_RECALL_KS):
-        raise ValueError(f"top_k must be at least {max(DEFAULT_RECALL_KS)}")
+    if not recall_ks:
+        raise ValueError("recall_ks must not be empty")
+    if top_k < max(recall_ks):
+        raise ValueError(f"top_k must be at least {max(recall_ks)}")
 
     questions = load_selected_questions(questions_path)
     passages = load_chunk_passages(chunks_path)
@@ -105,10 +108,11 @@ def run_enterprise_retrieval(
             question,
             retriever=retriever,
             run_metadata=run_metadata,
+            recall_ks=recall_ks,
         )
         for question in questions
     ]
-    summary = aggregate_retrieval_records(records)
+    summary = aggregate_retrieval_records(records, recall_ks=recall_ks)
     summary.update(
         run_metadata
         | {
@@ -141,6 +145,7 @@ def _retrieve_question(
     *,
     retriever: Retriever,
     run_metadata: dict[str, Any],
+    recall_ks: tuple[int, ...],
 ) -> dict[str, Any]:
     question_record = {
         "id": str(question["question_id"]),
@@ -172,6 +177,7 @@ def _retrieve_question(
             "metrics": document_retrieval_metrics(
                 retrieved_doc_ids,
                 question_record["expected_doc_ids"],
+                recall_ks=recall_ks,
             ),
             "latency_ms": latency_ms,
             "error": None,
@@ -330,6 +336,13 @@ def _main() -> None:
         default="bm25",
     )
     parser.add_argument("--top-k", type=int, default=10)
+    parser.add_argument(
+        "--recall-ks",
+        type=int,
+        nargs="+",
+        default=list(DEFAULT_RECALL_KS),
+        help="Rank cutoffs used for document recall and gold chunk hit metrics.",
+    )
     parser.add_argument("--embedding-model", default=DEFAULT_EMBEDDING_MODEL)
     parser.add_argument(
         "--embedding-dimensions",
@@ -365,6 +378,7 @@ def _main() -> None:
         output_dir=resolve_path(output_dir),
         retriever_name=args.retriever,
         top_k=args.top_k,
+        recall_ks=tuple(args.recall_ks),
         print_summary=True,
         embedding_model_name=args.embedding_model,
         embedding_dimensions=args.embedding_dimensions,

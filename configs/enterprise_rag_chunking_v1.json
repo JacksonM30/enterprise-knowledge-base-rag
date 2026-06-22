@@ -1,0 +1,29 @@
+{
+  "schema_version": "enterprise_rag_chunking_config_v1",
+  "corpus_version": "v1.0.0",
+  "chunker_version": "recursive_character_title_exclusion_v1",
+  "manifest_path": "outputs/enterprise_rag/formal_v1/manifest.jsonl",
+  "manifest_summary_path": "outputs/enterprise_rag/formal_v1/manifest_summary.json",
+  "core_questions_path": "outputs/enterprise_rag/formal_v1/core_questions.jsonl",
+  "chunks_output_path": "outputs/enterprise_rag/formal_v1/chunks.jsonl",
+  "summary_output_path": "outputs/enterprise_rag/formal_v1/chunks_summary.json",
+  "audit_output_path": "outputs/enterprise_rag/formal_v1/chunks_audit_sample.json",
+  "splitter": {
+    "name": "langchain_recursive_character",
+    "chunk_size": 1000,
+    "chunk_overlap": 150,
+    "separators": [
+      "\n\n",
+      "\n",
+      ". ",
+      " ",
+      ""
+    ],
+    "title_handling": "exclude_first_non_empty_line"
+  },
+  "audit_sample": {
+    "total_document_count": 18,
+    "core_gold_document_count": 6,
+    "context_chars": 160
+  }
+}

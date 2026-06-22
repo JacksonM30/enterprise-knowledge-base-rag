@@ -15,8 +15,8 @@ EnterpriseRAG release archives
 ```
 
 The source files remain the source of truth. Mini and formal manifest builders
-record identity and location without embedding source text. `chunks.jsonl` is
-the downstream retrieval input; formal Chunking V1 is not implemented yet.
+record identity and location without embedding source text. Formal
+`chunks.jsonl` uses title exclusion and strict source offsets.
 Formal corpus/release metadata is stored once in `manifest_summary.json`;
 manifest rows reference their archive through `metadata.archive_id`.
 
@@ -27,8 +27,8 @@ The following is planned and must not be described as already implemented:
 ```text
 EnterpriseRAG-Bench v1.0.0 Confluence archives
   -> versioned 5,189-document manifest (implemented)
-  -> title/body separation and Chunking V1
-  -> versioned chunks.jsonl
+  -> title/body separation and Chunking V1 (implemented)
+  -> versioned chunks.jsonl (implemented)
   -> BM25 + Chroma Dense + Hybrid
   -> selected candidate retriever
   -> Qwen3 reranker
@@ -62,8 +62,8 @@ src/enterprise_rag/
 ## Core Types
 
 `DocumentChunk` is the persisted chunk schema. It owns citation and source
-fields such as `chunk_id`, `doc_id`, `source_path`, `heading_path`, and
-`content_hash`.
+fields such as `chunk_id`, `doc_id`, `source_path`, `heading_path`, document
+and chunk hashes, and strict absolute source offsets.
 
 `Passage` is the retrieval DTO:
 
