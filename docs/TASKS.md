@@ -10,60 +10,12 @@ This is the execution-control file for Enterprise Confluence RAG V1.
 
 ## Planned
 
-### T-020: Decide the embedding input contract
-
-Status: todo
-Priority: P0
-Phase: 4
-Depends on: T-019
-Plan required: yes
-
-Why now:
-- The formal index cannot be created until the project chooses between
-  `chunk_text` and `title + chunk_text`.
-
-Done when:
-- The tradeoff is documented using Chunking V1, full BM25 results, and
-  top-20 misses.
-- If evidence warrants an experiment, one bounded mini-corpus comparison is
-  planned and run.
-- `DECISIONS.md` records the selected template and revisit trigger.
-- Cache/index identity includes the template version.
-
-Do not:
-- Do not infer the answer from title/body separation.
-- Do not automatically start a paid full-corpus run.
-
-### T-008: Add resumable Chroma persistence
-
-Status: todo
-Priority: P0
-Phase: 4
-Depends on: T-018, T-020
-Plan required: yes
-
-Why now:
-- The estimated 69,883 vectors need a persistent index that can reload and
-  resume without repeating paid corpus embedding.
-
-Done when:
-- Chroma stores `Passage.id`, indexed text, and reversibly serialized metadata.
-- An index manifest records corpus, chunker, embedding template, model,
-  dimensions, collection, and completion status.
-- Batched insertion is idempotent and resumable.
-- Reload does not embed corpus chunks again.
-- Fake embeddings verify all persistence behavior.
-
-Do not:
-- Do not run the formal paid build in this task.
-- Do not add server/cloud deployment, ACLs, or synchronization.
-
 ### T-021: Build the formal Dense index
 
 Status: todo
 Priority: P0
 Phase: 4
-Depends on: T-008
+Depends on: T-008C
 Plan required: yes
 
 Why now:
@@ -74,12 +26,13 @@ Done when:
 - The user explicitly approves the paid run.
 - All formal chunks are indexed with `text-embedding-v4`, 1024 dimensions, and
   the selected input template.
-- The collection is marked complete only after count and integrity checks.
+- The manifest is written only after count and integrity checks.
 - Reload and query smoke tests succeed without document re-embedding.
-- Cost, runtime, failures, and resume behavior are recorded.
+- Cost, runtime, failures, and any required full rebuild are recorded.
 
 Do not:
-- Do not silently rebuild an existing complete collection.
+- Do not silently append to, resume, overwrite, or rebuild an existing
+  collection.
 - Do not change corpus, chunking, model, dimensions, or template mid-run.
 
 ### T-022: Select the formal first-stage retriever
@@ -286,6 +239,70 @@ Do not:
 - Do not claim support for unimplemented source types or upload.
 
 ## Done
+
+### T-008C: Add simple index identity and lifecycle
+
+Status: done
+
+Result:
+- Added a minimal Chroma index manifest written only after Chroma ID/count
+  validation succeeds; manifest existence means the local index is complete.
+- Manifest identity is limited to chunks SHA256/count, embedding model,
+  dimensions, and `title_chunk_text_v1`.
+- Loading rejects missing manifests, schema or identity mismatches, and Chroma
+  ID/count drift before exposing retrieval.
+- Existing index directories fail fast; interrupted embedding failures leave
+  no manifest and cannot be loaded.
+- No formal 68,625-chunk index or paid API run was created.
+
+### T-008B: Add basic Chroma persistence
+
+Status: done
+
+Result:
+- Added a read-only in-memory ChunkStore with strict JSONL loading, duplicate
+  detection, ordered multi-get, and explicit missing-ID failures.
+- Added a persistent Chroma dense retriever that indexes
+  `title_chunk_text_v1`, stores only `doc_id` and `source_type` metadata, and
+  hydrates result IDs back to authoritative Passages.
+- A fresh retriever can reload the collection without embedding corpus
+  passages; query text remains unchanged and Chroma distance/rank are
+  preserved.
+- Missing Chroma IDs fail without using rendered index text as citation
+  fallback. Fake-embedding tests cover build, reload, hydration, and metadata.
+- No formal corpus index, lifecycle manifest, Hybrid integration, or paid API
+  run was created.
+
+### T-008A: Implement the embedding input renderer
+
+Status: done
+
+Result:
+- Added the versioned `title_chunk_text_v1` renderer as a pure retrieval
+  utility.
+- The renderer strips only title whitespace, preserves chunk body text exactly,
+  and falls back to the body when title is empty.
+- Unknown template IDs fail explicitly. Tests verify Passage immutability,
+  rendered document input, and unchanged query input with recording fake
+  embeddings.
+- No chunk schema, BM25, DenseRetriever, mini cache, Chroma, or paid API
+  behavior changed.
+
+### T-020: Decide the embedding input contract
+
+Status: done
+
+Result:
+- A deterministic stratified sample covered 10 of the 18 formal BM25 top-20
+  misses: four basic, five semantic, and one intra-document reasoning question.
+- Rough human inspection judged title context clearly useful in eight cases
+  and not materially useful in two. This is design evidence, not a measured
+  Dense recall improvement or a gold-label dataset.
+- Formal Dense V1 will use `title_chunk_text_v1`:
+  `title.strip() + "\n\n" + chunk_text`, with chunk text alone when title is
+  empty.
+- BM25 remains chunk-text-only. Template rendering and cache/index identity
+  are deferred to T-008A and T-008C; no embedding API was called.
 
 ### T-019: Run full-corpus BM25
 

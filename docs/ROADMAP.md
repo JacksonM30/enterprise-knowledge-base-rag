@@ -36,8 +36,11 @@ formal corpus manifest is materialized:
 - full-corpus BM25 over all 36 core questions, preserving original top-20
   chunks and reaching gold document recall@20 of `0.50`.
 
-Phase 3 is complete. The next gate is T-020: decide whether the formal Dense
-index embeds `chunk_text` or `title + chunk_text`.
+Phase 3 and the T-020 embedding-input decision are complete. Formal Dense V1
+will use `title_chunk_text_v1`, and T-008A has implemented its renderer. The
+basic Chroma index and ChunkStore hydration are also implemented in T-008B.
+T-008C added a minimal Chroma manifest lifecycle. The next gate is T-021: one
+approved formal Dense index build.
 
 ## Phase 1: Foundation Checkpoint
 
@@ -80,15 +83,18 @@ Exit gate:
 ## Phase 4: Embedding Contract and Persistence
 
 Goal:
-- Resolve the formal embedding input contract.
-- Implement and validate resumable Chroma persistence with fake embeddings.
+- Apply the accepted `title_chunk_text_v1` embedding contract.
+- Implement and validate local Chroma persistence with fake embeddings.
+- Use a simple fail-fast index lifecycle instead of automatic resume.
 - Perform one approved full-corpus `text-embedding-v4` build.
 
 Exit gate:
 - Corpus, chunker, embedding template, model, dimensions, and collection
   identity are recorded in an index manifest.
+- Chroma result IDs hydrate against the exact hashed `chunks.jsonl` artifact
+  through a read-only ChunkStore.
 - Reloading does not embed corpus chunks again.
-- Interrupted insertion can resume without duplicating paid work.
+- Incomplete indexes have no manifest and cannot be loaded or silently resumed.
 
 ## Phase 5: Retrieval and Reranking Selection
 

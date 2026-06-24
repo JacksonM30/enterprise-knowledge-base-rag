@@ -106,20 +106,36 @@ Revisit when:
 - Post-title-separation inspection or full BM25 bad cases show clear,
   repeated answer loss caused by chunk boundaries.
 
-## D-007: Embedding Input Is a Decision Gate
+## D-007: Formal Dense Embeddings Include Document Title
 
-Status: open
+Status: accepted
 
-Decision needed:
-- Choose `chunk_text` or `title + chunk_text` for the formal dense index.
+Decision:
+- Formal Dense V1 uses embedding template `title_chunk_text_v1`:
+  `title.strip() + "\n\n" + chunk_text`.
+- An empty title falls back to the original chunk text.
+- BM25 remains chunk-text-only.
+- Persisted chunk text and citation text remain the original body; the
+  title-prefixed text is an index input, not a replacement chunk schema.
 
-Constraint:
-- Do not begin formal full-corpus embedding until this is explicitly resolved.
-- Do not infer the answer from the title/body chunking decision.
+Reason:
+- A deterministic stratified inspection sampled 10 of the 18 formal BM25
+  top-20 misses. Rough human labeling found clear document-level title signal
+  in eight cases and little material benefit in two.
+- Questions often named an artifact or document-level concept that appeared in
+  the title but was not repeated in the local answer-bearing chunk.
+- This supports a V1 engineering choice but does not measure Dense recall
+  improvement, so no performance claim is attached to the 8/10 observation.
 
-Evidence needed:
-- formal chunk inspection and full-corpus BM25 bad cases;
-- a small controlled comparison only if discussion identifies a real need.
+Implementation gate:
+- T-008A must implement the renderer, and T-008C must include
+  `title_chunk_text_v1` in collection and index-manifest identity before any
+  formal embedding run.
+
+Revisit when:
+- Formal Dense results show repeated title-dominated false positives or no
+  useful document-coverage improvement.
+- A later controlled comparison provides stronger contradictory evidence.
 
 ## D-008: Chroma Precedes Formal Full Embedding
 
@@ -127,10 +143,25 @@ Status: accepted
 
 Decision:
 - Build and validate Chroma persistence before embedding the full corpus.
+- Keep `chunks.jsonl` as the authoritative content store. Chroma returns ranked
+  chunk IDs and scores, which a read-only ChunkStore hydrates into original
+  Passages.
 
 Reason:
-- The estimated 69,883 vectors are too large for the existing JSON dump to be
-  the formal index, and resumable insertion reduces repeated paid work.
+- The 68,625 formal vectors need a reloadable local index rather than the
+  existing small-corpus JSON cache.
+- V1 writes the index manifest last; manifest existence means the local index
+  is complete, and existing index directories fail fast. Interrupted-run
+  recovery is deferred because its complexity is not required to demonstrate
+  the persistence boundary.
+- Separating vector index from content storage avoids duplicating complete
+  chunk text and nested provenance in Chroma and gives `/sources/{chunk_id}` a
+  reusable lookup boundary.
+
+Tradeoff:
+- If the formal paid build fails partway through, no manifest is written; the
+  incomplete directory must be explicitly removed or rebuilt at a new path, and
+  document embeddings may need to be paid for again.
 
 Revisit when:
 - Chroma proves incompatible with required metadata or local operation.

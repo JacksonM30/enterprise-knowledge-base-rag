@@ -72,7 +72,7 @@ Observed local release contents:
 ```text
 5,189 documents
 51,084,095 raw text characters
-69,883 estimated chunks with the current splitter
+68,625 frozen Chunking V1 chunks
 13.47 mean chunks per document
 ```
 
@@ -191,21 +191,24 @@ Before approval for the formal run:
 4. full-corpus BM25 runs successfully;
 5. chunking V1 is frozen;
 6. the embedding input contract is explicitly decided;
-7. Chroma persistence and resumable batch insertion work with fake embeddings.
+7. Chroma rendering, persistence, ChunkStore hydration, and minimal manifest
+   lifecycle work with fake embeddings.
 
-The embedding input contract remains open:
+The formal Dense embedding input contract is:
 
 ```text
-chunk_text
-vs
-title + chunk_text
+template: title_chunk_text_v1
+input: title.strip() + "\n\n" + chunk_text
+fallback: chunk_text when title is empty
 ```
 
-Title/body separation does not decide the embedding template. Adding the title
-may restore document context for later chunks, but it may also repeat similar
-titles across every chunk and improve document-level hits without retrieving
-the answer-bearing passage. This question receives its own task and discussion;
-no experiment should start automatically.
+The decision follows a deterministic inspection of 10 formal BM25 top-20
+misses: rough human labeling found clear title signal in eight and little
+material benefit in two. This is design evidence, not a measured Dense recall
+improvement. The title-prefixed text is only the Dense index input; persisted
+chunk bodies and citation text remain unchanged, and BM25 remains
+chunk-text-only. T-008A implements the renderer and T-008C implements
+versioned index identity.
 
 The intended formal model remains:
 
@@ -320,9 +323,8 @@ demo surface.
 
 ## Open Decisions
 
-Only these decisions remain intentionally open:
+Only this decision remains intentionally open:
 
-1. formal embedding input: `chunk_text` or `title + chunk_text`;
-2. independent LLM judge model and evaluation rubric.
+- independent LLM judge model and evaluation rubric.
 
-Each must be resolved in its own task before dependent paid work begins.
+It must be resolved in its own task before dependent paid work begins.

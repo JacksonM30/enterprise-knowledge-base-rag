@@ -154,9 +154,19 @@ Passage(
 source-agnostic retrieval DTO. `Passage.id` is the canonical chunk ID, so
 `metadata` deliberately does not repeat `chunk_id`.
 
+For persistent Dense retrieval, `chunks.jsonl` remains the authoritative
+content artifact. A read-only ChunkStore loads it by `chunk_id`; Chroma returns
+ranked IDs and scores that are hydrated back into original Passages. Chroma
+does not replace or duplicate the complete chunk schema.
+
+Formal Dense V1 will index `title_chunk_text_v1`:
+`title.strip() + "\n\n" + chunk_text`, falling back to chunk text when title
+is empty. This derived embedding input does not alter `DocumentChunk.text`,
+`Passage.text`, source offsets, or citation content. BM25 remains
+chunk-text-only. T-008A owns the renderer and T-008C owns index identity.
+
 ## Open Questions
 
-- Should formal embeddings use `chunk_text` or `title + chunk_text`?
 - Which independent judge model and rubric should evaluate generated answers?
 
 Document mutation, deletion, and persistent-index synchronization are outside

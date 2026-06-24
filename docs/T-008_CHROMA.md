@@ -7,12 +7,13 @@ later process can retrieve without embedding the full corpus again.
 
 ```text
 chunks.jsonl
-  -> Passage[]
+  -> ChunkStore[chunk_id -> original Passage]
+  -> title_chunk_text_v1 renderer
   -> embedding model
-  -> Chroma collection
-       id       = passage.id
-       document = passage.text
-       metadata = passage metadata compatible with Chroma
+  -> Chroma vector index
+       id       = chunk_id
+       document = rendered text
+       metadata = minimal scalar filter fields
 ```
 
 `Passage.id` is the canonical chunk ID and should be used directly as the
@@ -21,7 +22,12 @@ Chroma record ID. Do not duplicate it as `metadata["chunk_id"]`.
 At query time:
 
 ```text
-question -> query embedding -> Chroma similarity search -> RetrievalResult[]
+question
+  -> query embedding
+  -> Chroma similarity search
+  -> ranked chunk_id + score
+  -> ChunkStore hydration
+  -> RetrievalResult[original Passage]
 ```
 
 ## Boundary
@@ -30,41 +36,88 @@ Chroma does not decide corpus selection, chunk boundaries, metadata semantics,
 answer generation, citation behavior, or BM25 retrieval. It persists the dense
 retrieval side after those inputs are defined.
 
-The first implementation should:
+The implementation is split into three bounded stages:
 
-1. Add `langchain-chroma`.
-2. Build a collection from `chunks.jsonl`.
-3. Persist under a versioned ignored Confluence index path.
-4. Reload the collection in a new retriever instance.
-5. Verify that reload does not embed the corpus again.
-6. Return the existing generic `Passage` and `RetrievalResult` types.
-7. Test with deterministic fake embeddings.
+### T-008A: Embedding input renderer
 
-For formal V1, Chroma also needs an index manifest and resumable, idempotent
-batch insertion. A collection is queryable as a formal index only after it is
-marked complete and its stored record count passes validation.
+- Render `title_chunk_text_v1` without mutating `Passage.text`.
+- Keep queries, BM25, retrieval output, and citation text unchanged.
+- Validate the boundary with deterministic fake embeddings.
 
-## Metadata
+### T-008B: Basic persistence
 
-The project `Passage.metadata` contains nested values such as `heading_path`.
-Chroma accepts only scalar metadata values. The Chroma adapter must therefore
-define a reversible serialization policy for non-scalar values instead of
-silently dropping them.
+Implemented:
 
-At minimum, persisted records must recover `Passage.id` plus:
+- Add `langchain-chroma`.
+- Add a read-only ChunkStore that loads `chunks.jsonl` once and indexes original
+  passages by stable chunk ID.
+- Build a collection from `chunks.jsonl` under an ignored local path.
+- Reload it in a new retriever instance without embedding corpus passages.
+- Treat Chroma as a vector index: use its returned ID and score, then hydrate
+  the original Passage from ChunkStore.
+- Return the existing generic `Passage` and `RetrievalResult` types.
+- Fail when Chroma returns an ID absent from ChunkStore; never use the rendered
+  Chroma document as citation fallback.
+- Validate persistence and hydration using deterministic fake embeddings.
+
+### T-008C: Simple formal-index lifecycle
+
+- Record only chunks SHA256/count, embedding model, dimensions, and template in
+  `manifest.json`.
+- Write the manifest last; manifest existence means the index is complete.
+- Validate count and stable IDs before writing or loading the manifest.
+- Validate the current ChunkStore artifact against the manifest before
+  retrieval.
+- Fail fast when the index directory already exists.
+
+V1 deliberately does not resume interrupted insertion. A failed build has no
+manifest and is unusable; it must be explicitly removed or rebuilt at a new
+path. Batch insertion may still control request size in T-021, but it does not
+imply restart support.
+
+## ChunkStore
+
+`chunks.jsonl` remains the authoritative content store. T-008B should expose a
+minimal read-only interface:
+
+```text
+ChunkStore.from_jsonl(path)
+ChunkStore.get(chunk_id) -> Passage
+ChunkStore.get_many(chunk_ids) -> Passage[]
+```
+
+The store loads once at process startup. Duplicate IDs, malformed rows, or
+missing requested IDs are integrity failures. `get_many` preserves input ID
+order. The same lookup boundary can later serve `/sources/{chunk_id}`.
+
+At 68,625 passages and the current 107 MB artifact, an in-memory dictionary is
+acceptable for local V1. A database-backed content store is deferred until
+deployment requirements justify it.
+
+## Chroma Metadata
+
+Chroma is not the authoritative content store and does not need to reconstruct
+a complete Passage. Store only scalar fields needed for vector filtering, such
+as:
 
 ```text
 doc_id
-title
 source_type
-source_path
-heading_path
-chunk_index
-content_hash
 ```
+
+The Chroma record ID is the canonical chunk ID. Full text, title, source
+offsets, hashes, and nested provenance remain in ChunkStore. The rendered
+Chroma `document` exists for embedding/index inspection and must not be used as
+answer context or citation text.
 
 ## Deferred
 
+- Consider a calibrated score threshold after formal distance distributions
+  and answer-quality evidence are available; V1 keeps the fixed top-20
+  candidate pool.
+- Database-backed or lazy-loading ChunkStore.
+- Interrupted-run recovery and resumable insertion.
+- Repeated-run idempotency and automatic overwrite.
 - Incremental upsert/delete synchronization.
 - Access-control filtering.
 - Embedding-model migrations.
@@ -73,11 +126,12 @@ content_hash
 
 ## Dependency Gate
 
-T-008 is no longer blocked by the mini retrieval baseline. It starts only
-after:
+The T-008 sequence is no longer blocked by the mini retrieval baseline. It
+starts only after:
 
 - T-018 freezes Chunking V1;
 - T-020 decides the embedding input contract.
 
-T-008 validates persistence with fake embeddings. The paid full-corpus build is
-a separate task, T-021, and requires explicit user approval.
+T-008A through T-008C have validated rendering, persistence, and minimal
+lifecycle behavior with fake embeddings. The paid full-corpus build is a
+separate task, T-021, and requires explicit user approval.

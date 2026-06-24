@@ -49,6 +49,9 @@ src/enterprise_rag/
   retrieval/
     types.py            generic Passage DTO
     passages.py         chunks.jsonl adapter
+    embedding_inputs.py versioned document-embedding renderer
+    chunk_store.py      read-only chunk_id-to-Passage lookup
+    chroma.py           persistent dense index with ID hydration
     base.py             Retriever and RetrievalResult
     bm25.py             lexical retrieval
     dense.py            in-memory vector retrieval
@@ -83,9 +86,31 @@ Retrieval, citation, and vector-store record IDs should all use `Passage.id`.
 Retrievers depend on `Passage`, not corpus-specific classes. LangChain adapters
 must round-trip `Passage.metadata` without dropping fields.
 
+Formal Dense indexing derives `title_chunk_text_v1` from each Passage as
+`title.strip() + "\n\n" + text`, with text-only fallback for an empty title.
+This is an index-input view: retrieval results, citations, and persisted
+`Passage.text` continue to expose the original chunk body.
+`retrieval.embedding_inputs` implements this renderer. `retrieval.chunk_store`
+loads `chunks.jsonl`, and `retrieval.chroma` hydrates Chroma result IDs from
+that authoritative store. `retrieval.chroma_index` binds the Chroma index to
+the exact chunks SHA256/count and embedding identity through a minimal
+manifest.
+
+The planned Dense retrieval boundary is:
+
+```text
+Chroma: chunk_id + vector ranking + minimal filter metadata
+ChunkStore: authoritative Passage text, title, offsets, hashes, and provenance
+```
+
+Chroma's rendered `document` is never returned as citation content. A missing
+ChunkStore ID is an integrity error, not a fallback case.
+
 ## Boundaries
 
 - Corpus code creates stable document and chunk artifacts.
+- ChunkStore exposes authoritative chunks by ID for retrieval hydration and
+  future source lookup.
 - Retrieval code ranks `Passage` objects.
 - Model clients only construct external model capabilities.
 - Runners orchestrate flows but do not own domain logic.
