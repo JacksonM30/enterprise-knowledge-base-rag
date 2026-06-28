@@ -56,8 +56,9 @@ without errors, improved the selected sample's recall@5 from `0.60` to `1.00`,
 and preserved all three initial hits. This is integration evidence only; the
 complete 36-question run then improved recall@5 from `0.6389` to `0.7500` and
 MRR from `0.5380` to `0.6829`, with four fixes, no regressions, and no request
-errors. T-010 is complete; T-007 answer generation with chunk citations is the
-next gate.
+errors. T-010 is complete. T-007 then completed all 36 generation calls: 35
+records are structurally valid, while `qst_0190` is preserved as one explicit
+format failure. T-023 answer and citation evaluation is the current gate.
 
 ## Phase 1: Foundation Checkpoint
 
@@ -129,13 +130,17 @@ Exit gate:
 
 Goal:
 - Generate answers and `cited_chunk_ids` for all 36 core questions.
-- Run independent LLM-judge scoring and manual review of all items.
+- Run the pinned EnterpriseRAG-Bench v1 rubric with an independent GLM-5.2
+  judge.
+- Review citation support and final answers with GPT-5.5 High as a separately
+  reported second-model check.
 
 Exit gate:
 - Answer, context, citations, model/prompt versions, and latency are preserved.
 - Correctness, completeness, citation validity, citation support, and
-  judge/human disagreements are inspectable.
-- Human review is the authority for reported claims.
+  cross-model disagreements are inspectable.
+- Automatic and second-model results remain separately labeled; neither is
+  presented as human evaluation or an official leaderboard score.
 
 ## Phase 7: Complete Confluence Question Coverage
 

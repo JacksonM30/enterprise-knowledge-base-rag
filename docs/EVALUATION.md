@@ -55,22 +55,36 @@ question type and separately from the core set.
 
 ## Answer and Citation Evaluation
 
-After answer generation exists, evaluate all 36 core questions with:
+Evaluate all 36 core questions with two separately reported tracks.
 
-- answer correctness using a reviewed answer or rubric;
+The reproducible automatic track uses the evaluator from EnterpriseRAG-Bench
+commit `56ba6a62cb66bf0a68ff995b1c423680980bf70a` with GLM-5.2 as an independent
+Chat Completions judge. It preserves the official correctness, answer-fact
+completeness, document recall, invalid-extra-document, three-run consensus, and
+complete document-correction behavior. Preserve both original and corrected
+gold labels. Name this result **EnterpriseRAG-Bench v1 rubric / GLM-5.2
+judge**; it is not an official leaderboard score.
+
+The automatic track covers:
+
+- answer correctness and answer-fact completeness;
+- corrected and original-gold document recall;
+- invalid extra documents;
 - citation validity: cited IDs exist in retrieved context;
 - citation document hit: cited chunks belong to expected documents;
-- citation support judged manually or with a reviewed rubric;
 - retrieval, reranking, generation, and total latency.
 
-An independent LLM judge provides initial scoring, and the user manually
-reviews every core record. Both scores and disagreements are retained; human
-review is authoritative for reported claims. The judge model and rubric remain
-an open decision.
+`qst_0190` remains a generation-format failure. It is never repaired or dropped:
+its answer metrics are fixed at zero and it remains in the 36-question
+denominator.
 
-For the expanded set, automatic evaluation covers all answers. Human review
-covers disagreements and failures plus representative examples from every
-question type.
+The second track uses GPT-5.5 High in the web application to review answer
+quality and whether cited chunks support answer claims. It covers all 36
+records and preserves disagreements with GLM. This is second-model review, not
+human evaluation and not part of the reproducible automatic metric.
+
+For the expanded set, automatic evaluation covers all answers. The second-model
+review scope is decided after the 36-question core workflow is complete.
 
 ## Artifact Direction
 

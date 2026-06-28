@@ -124,7 +124,7 @@ Do not:
 
 ### T-007: Generate answers with chunk citations
 
-Status: in_progress
+Status: done
 Priority: P1
 Phase: 6
 Depends on: T-010
@@ -151,9 +151,16 @@ Current checkpoint:
   details on `qst_0183`; retrieval-caused failures on `qst_0016` and
   `qst_0327` remained. `enterprise_qa_qwen36_plus_v1` is selected for the
   formal run, which still requires explicit approval.
+- The approved formal run completed 36 provider calls and produced 35 valid
+  records. `qst_0190` returned the correct unsupported sentence as bare text
+  instead of JSON, causing one preserved parse error.
+- T-007 accepts that explicit failure without repair. All 36 questions have
+  inspectable artifacts; T-023 keeps `qst_0190` in its denominator and forces
+  its answer metrics to zero.
 
 Done when:
-- All 36 core questions produce an answer and `cited_chunk_ids`.
+- All 36 core questions have inspectable artifacts; provider, parse, and
+  citation failures remain explicit rather than being silently repaired.
 - The final top-five chunks are passed unchanged as generation context.
 - Records preserve context, retrieval/rerank trace, cited chunk IDs, unique
   cited source document IDs, prompt/model version, and stage latency.
@@ -168,7 +175,7 @@ Do not:
 
 ### T-023: Evaluate answers and citations with two tracks
 
-Status: todo
+Status: in_progress
 Priority: P1
 Phase: 6
 Depends on: T-007
@@ -178,18 +185,22 @@ Why now:
 - Portfolio claims require evidence beyond retrieval recall.
 
 Done when:
-- A separate task decision fixes the judge model and rubric versions.
-- An independent LLM judge scores answer correctness and answer-fact
-  completeness.
-- Citation evaluation separately checks cited-ID validity, gold-document
-  association, and whether the cited chunk actually supports the answer.
-- The user manually reviews all 36 records.
-- Artifacts preserve automatic scores, human scores, comments, and
-  disagreements.
-- Final reported claims use human-reviewed results.
+- The pinned EnterpriseRAG-Bench v1 evaluator is adapted only at the model
+  transport and artifact boundaries, using GLM-5.2 as the independent judge.
+- The official correctness, completeness, document-recall, invalid-extra-doc,
+  and complete document-correction flow covers all 36 records.
+- `qst_0190` remains an explicit generation-format failure and scores zero.
+- Original and corrected gold labels, judge traces, errors, and full-denominator
+  aggregates are inspectable.
+- GPT-5.5 High reviews citation support and final answers over all 36 records as
+  a separately reported second-model check.
+- Results are labeled `EnterpriseRAG-Bench v1 rubric / GLM-5.2 judge`, not as
+  official leaderboard scores or human evaluation.
 
 Do not:
 - Do not use the answer-generation profile as its own judge.
+- Do not redesign the pinned official metric formulas or silently replace its
+  document-correction behavior.
 - Do not use answer quality to retroactively label retrieved chunks as gold
   evidence.
 - Do not report unsupported aggregate accuracy.

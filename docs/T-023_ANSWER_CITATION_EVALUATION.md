@@ -1,0 +1,284 @@
+# T-023: T-007 Closure and GLM-5.2 Evaluation
+
+## Summary
+
+Accept `qst_0190` as a real generation failure and close T-007 before
+implementing evaluation. Then add a GLM-5.2 Chat Completions adapter, build a
+36-row evaluation input, and run the pinned EnterpriseRAG-Bench evaluation
+logic first as a smoke test and then over the complete core set.
+
+The automatic result must be named **EnterpriseRAG-Bench v1 rubric / GLM-5.2
+judge**. It is not an official GPT-5.4 leaderboard score. Citation support and
+the final answer review are performed as a second-model review with GPT-5.5
+High in the web application, not described as human evaluation.
+
+## Current Handoff Checkpoint
+
+- The code-only official snapshot is already preserved under
+  `third_party/enterprise_rag_bench_v1/`; its temporary 5.1 GB clone and
+  benchmark data were deleted.
+- T-007 closure documentation and its checkpoint commit are not complete.
+- No active evaluator adaptation, GLM adapter, 36-row evaluation input, or GPT
+  web-review prompt has been implemented yet.
+- No GLM-5.2 evaluation request has been sent. The next execution step remains
+  Section 1, followed by the offline implementation in Sections 2-3.
+
+## 1. Close T-007 and Commit
+
+- Change the T-007 completion rule so that every one of the 36 questions must
+  have an inspectable artifact, while explicit provider, parse, or citation
+  failures are allowed.
+- Keep `qst_0190` as `generation_format_failure`: preserve its bare refusal,
+  parse error, and empty citations without repair or retry.
+- Mark T-007 `done` and make T-023 the active task.
+- Update ROADMAP, TASKS, T-007, EVALUATION, and DECISIONS to record:
+  - 35 structurally valid answers and one explicit generation failure;
+  - GLM-5.2 as the independent judge;
+  - the pinned official rubric and complete document-correction flow;
+  - 64 Confluence-only questions in V1, with 28 remaining after the core set.
+- Commit only files related to this checkpoint. Do not include, modify, or
+  revert the current uncommitted `docs/DATASET.md` change.
+- Suggested commit message: `Close formal answer generation checkpoint`.
+
+## 2. Vendor the Official Evaluator and Add the GLM Adapter
+
+Keep a code-only snapshot of EnterpriseRAG-Bench commit
+`56ba6a62cb66bf0a68ff995b1c423680980bf70a` under:
+
+```text
+third_party/enterprise_rag_bench_v1/
+```
+
+The snapshot contains the official `src/`, evaluation documentation, dependency
+files, and MIT license. It intentionally excludes generated corpora, caches,
+Git objects, and other large data. Treat this directory as immutable upstream
+reference code rather than an installed application dependency.
+
+Derive the active evaluator from the vendored source with the smallest
+practical patch. Preserve upstream function bodies, prompts, parsers,
+three-judge consensus rules, retry counts, gold correction, and metric formulas
+instead of reimplementing them from prose. Add source comments that name the
+upstream file and pinned commit. Changes from upstream are limited to:
+
+- injecting the local GLM judge transport in place of `get_llm()`;
+- adapting official file/path helpers to this project's frozen artifacts;
+- recording richer traces and original/corrected labels;
+- forcing the explicit `qst_0190` generation failure to zero.
+
+Do not copy the official interactive CLI, confirmation prompts, repository-wide
+path defaults, or unrelated generation/data-building code into the active
+package.
+
+Add an evaluation-only judge adapter instead of changing the Qwen generation
+client.
+
+Configuration:
+
+- API key: `DASHSCOPE_API_KEY`.
+- Base URL: `GLM52_BASE_URL`.
+- Model: `glm-5.2`.
+- Protocol: `OpenAI(...).chat.completions.create(stream=True)`.
+- Use the provider's default thinking behavior: concatenate streamed
+  `delta.content` as the final response and discard `delta.reasoning_content`.
+  Do not add undocumented thinking or temperature overrides.
+
+Streaming behavior:
+
+- Collect `delta.content` as the final judge response supplied to the official
+  JSON extractor.
+- Ignore and do not persist `delta.reasoning_content`, which is the model's
+  internal streamed reasoning.
+- Preserve the rubric's final short decision explanation under the name
+  `verdict_reason`. This is normal answer content and is distinct from
+  `reasoning_content`.
+- Do not implement retries in the transport adapter. Preserve the official
+  evaluator's maximum of three attempts for each judge operation.
+
+Trace each judge call with stage, question ID, attempt, final response, request
+ID, token usage when supplied, error, and prompt hash. Never save the API key or
+internal reasoning stream. Read the user-specific MaaS endpoint only from the
+environment rather than committing it.
+
+Directly reuse the following code and behavior from the pinned
+EnterpriseRAG-Bench snapshot under its MIT license:
+
+- answer correctness prompt and parsing;
+- answer-fact validation;
+- three-run document consensus;
+- corrected gold answer and fact generation;
+- per-question and aggregate formulas.
+
+Only the transport, project artifact boundary, trace output, and explicit
+pipeline-failure handling change. The rubric, prompts, retry count,
+document-consensus rules, and metric formulas do not.
+
+Primary implementation areas:
+
+```text
+third_party/enterprise_rag_bench_v1/              immutable upstream snapshot
+src/enterprise_rag/evaluation/glm_judge.py
+src/enterprise_rag/evaluation/enterprise_rag_bench.py  attributed adaptation
+src/enterprise_rag/runners/run_formal_answer_evaluation.py
+```
+
+## 3. Build the 36-Row Evaluation Input
+
+Create two offline artifacts:
+
+- `answers.jsonl`: the official three-field answer shape;
+- `input_manifest.json`: project provenance, hashes, and generation failures.
+
+Mapping rules:
+
+- For 35 successful generation records, use parsed `answer` and citation-order
+  deduplicated `cited_document_ids`.
+- For `qst_0190`, use the actual bare refusal as `answer`, use
+  `document_ids=[]`, and mark `generation_format_failure` with
+  `force_zero=true` in the manifest.
+- Do not ask a judge to rescue `qst_0190`. Its failure-adjusted result is fixed:
+  `answer_correct=false`, `completeness_pct=0`, `document_recall_pct=0`, and
+  `invalid_extra_docs=0`.
+- Require exactly 36 unique IDs matching the core questions.
+- Record SHA-256 identities for generation results, core questions, rubric
+  commit, and adapter version.
+- Build a document ID to local source-path cache from the formal manifest and
+  verify that every expected or cited document needed by correction exists.
+- Refuse an existing output directory rather than overwriting it.
+
+## 4. Run the GLM Official-Flow Smoke Test
+
+Use these five records:
+
+- `qst_0011`: simple correct answer with cited documents matching gold.
+- `qst_0013`: multi-chunk answer from one document.
+- `qst_0016`: wrong distractor document that exercises document correction.
+- `qst_0183`: complex multi-fact correctness and completeness.
+- `qst_0190`: deterministic pipeline-failure zero without a judge call.
+
+Smoke acceptance criteria:
+
+- Final GLM content is parseable by the official JSON extraction behavior.
+- Correctness, fact completeness, and document correction all produce
+  inspectable records.
+- Three-run consensus and any corrected-question artifact are preserved.
+- `qst_0190` remains in the five-question denominator with zero scores.
+- No `reasoning_content` is persisted.
+- Offline fake tests, the full test suite, and `git diff --check` pass before
+  any paid request.
+
+Commit the offline implementation checkpoint and obtain explicit approval
+before executing the paid smoke test.
+
+## 5. Run the 36-Question Formal Evaluation
+
+After a successful smoke test and separate approval, evaluate the full core
+set with:
+
+- answer correctness;
+- answer-fact completeness;
+- document recall;
+- invalid extra documents;
+- three-run document correction when submitted and expected document sets
+  differ.
+
+Generated answers contain structured chunk citations rather than inline answer
+citations, so skip the official citation-stripping LLM call. Keep evaluator
+question-level parallelism at one while retaining the official per-question
+parallel fact/correctness behavior.
+
+Document correction may change the expected document set, gold answer, and
+answer facts. Never overwrite the pinned original questions. Preserve both:
+
+```text
+original_expected_doc_ids
+corrected_expected_doc_ids
+original_gold_answer
+corrected_gold_answer
+document_correction_reasons
+corrected
+```
+
+The official-compatible corrected metrics are the primary automatic result.
+Also preserve original-gold document recall as an audit metric and report how
+many questions were corrected. This makes it possible to detect whether a score
+changed because the system improved or because the GLM judge changed the gold
+set.
+
+Artifacts must include original questions, corrected questions, per-question
+judge results, `verdict_reason`, document consensus, final GLM responses and
+errors, failure-adjusted 36-question aggregates, and question-type breakdowns.
+
+Report correctness, completeness, document recall, invalid extra documents,
+and the official `correctness x completeness` overall score. Retain latency in
+artifacts but do not emphasize it in the result report. If all retries for a
+judge operation fail, preserve the error and score that operation as zero; do
+not remove the question from the denominator.
+
+## 6. GPT-5.5 High Citation and Final Review
+
+Do not implement a GLM citation-support judge or a manual review interface.
+Create one instruction file:
+
+```text
+docs/GPT_WEB_REVIEW_PROMPT.md
+```
+
+The prompt instructs GPT-5.5 High in the web application to join the uploaded
+files by question ID and review:
+
+- answer correctness against gold answer and answer facts;
+- answer completeness;
+- whether the cited chunks support the answer;
+- whether important answer claims lack citation support;
+- original versus corrected gold decisions;
+- disagreements with the GLM judge;
+- `qst_0190` as a pipeline failure that must not be repaired.
+
+The user uploads these existing files directly; do not create a compact review
+bundle:
+
+- formal generation `results.jsonl`;
+- formal `core_questions.jsonl`;
+- GLM evaluation results and corrected questions.
+
+Require GPT-5.5 High to return structured JSONL keyed by `question_id`, with a
+short `verdict_reason`. This is a required second-model review for T-023, not
+human review and not part of the reproducible automatic metric. Save its
+returned file as an external review artifact.
+
+T-023 is complete when the reproducible GLM evaluation and the GPT web review
+both cover all 36 records, all pipeline errors remain explicit, and GLM/GPT
+disagreements are inspectable. Report the GPT review separately from the GLM
+automatic metrics.
+
+## Test Plan
+
+- Fake GLM stream with interleaved reasoning and final content; verify only
+  final content reaches the parser.
+- Empty content, provider exception, malformed JSON, and official retry
+  exhaustion.
+- Correctness and fact validation parsing.
+- Two-of-three document consensus and corrected gold regeneration.
+- Original and corrected labels remain simultaneously inspectable.
+- Input builder rejects missing or duplicate IDs and derives cited document IDs
+  without using all context documents.
+- `qst_0190` is always included and forced to zero.
+- Aggregates retain the full 36-question denominator.
+- End-to-end fake five-question smoke.
+- Complete repository tests and `git diff --check`.
+
+## Assumptions and Gates
+
+- Pure Confluence V1 contains 64 questions: 36 core and 28 expanded.
+- The additional 50 questions that also mention Confluence require unindexed
+  sources and remain outside V1.
+- GLM-5.2 is independent from the Qwen3.6 Plus answer generator.
+- Internal reasoning streams are discarded; final judge verdict reasons are
+  retained.
+- `docs/DATASET.md` remains outside the first checkpoint commit as requested.
+- Commit the immutable upstream snapshot with the offline evaluator
+  implementation checkpoint, not with the T-007 closure checkpoint.
+- Paid smoke and full GLM evaluations require separate explicit approval after
+  their offline dependencies pass.
+- Generated outputs, source caches, and judge traces remain Git ignored; Git
+  contains only code, tests, prompts, and result documentation.

@@ -64,7 +64,8 @@ Decision:
 - Questions requiring Confluence plus another source type remain outside V1.
 
 Reason:
-- Core questions support clean method comparison and complete human review.
+- Core questions support clean method comparison and complete second-model
+  review.
   The expanded set demonstrates broader Confluence coverage but requires
   question-type-specific metrics.
 
@@ -211,12 +212,15 @@ Status: accepted
 
 Decision:
 - Generate answers for all core questions.
-- Use an independent LLM judge for initial scoring and manually review all 36.
-- Human review is authoritative; judge/human disagreements are preserved.
+- Use GLM-5.2 as an independent judge with the pinned EnterpriseRAG-Bench v1
+  rubric over all 36 questions.
+- Use GPT-5.5 High in the web application for a separate all-item citation and
+  final-answer review. Preserve cross-model disagreements and do not describe
+  this as human evaluation.
 - After the core workflow is stable, generate answers for all remaining
   Confluence-only questions in the pinned question revision.
-- Run automatic evaluation over the expanded set and manually review
-  disagreements, errors, and representative cases by question type.
+- Run automatic evaluation over the expanded set; decide its second-model
+  review scope after completing the core workflow.
 
 Revisit when:
 - API availability prevents completion or the core question revision changes.
@@ -237,17 +241,32 @@ Revisit when:
 - The fixed-corpus system is complete and upload becomes an explicit portfolio
   requirement.
 
-## D-013: Judge Model and Rubric Remain Open
+## D-013: Use the Pinned Official Rubric with GLM-5.2
 
-Status: open
+Status: accepted
 
-Decision needed:
-- Choose a judge model distinct from the answer-generation profile.
-- Define correctness, completeness, and citation-support rubric versions.
+Decision:
+- Reuse the answer evaluator from EnterpriseRAG-Bench commit
+  `56ba6a62cb66bf0a68ff995b1c423680980bf70a` rather than redesigning its
+  prompts, consensus rules, correction flow, or metric formulas.
+- Use `glm-5.2` through an OpenAI-compatible Chat Completions adapter as the
+  independent judge. Persist final content and concise verdict reasons, but
+  discard streamed `reasoning_content`.
+- Execute complete document correction and retain original and corrected gold
+  document IDs and answers.
+- Label the result `EnterpriseRAG-Bench v1 rubric / GLM-5.2 judge`; it is not
+  an official GPT-5.4 leaderboard result.
+- Use GPT-5.5 High separately for citation-support and final-answer review.
 
-Constraint:
-- Do not claim automatic answer-quality results until the rubric and model are
-  documented and human review is available.
+Reason:
+- This keeps the metric definition comparable to the pinned benchmark while
+  separating the Qwen3.6 Plus generator from its evaluator.
+- Original/corrected labels expose score changes caused by judge correction,
+  and the second model provides an independent support check.
+
+Revisit when:
+- The pinned evaluator cannot be adapted without changing metric semantics, or
+  the GLM transport repeatedly fails its documented smoke test.
 
 ## D-014: Use Qwen3.6 Plus for Formal Answer Generation
 

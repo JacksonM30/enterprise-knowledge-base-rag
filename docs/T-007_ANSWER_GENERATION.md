@@ -38,7 +38,7 @@
   - 每个 citation 都属于输入 top-5；
   - unsupported 固定文案与空 citations 双向一致。
 - 不做 JSON repair、模型重试或 fallback；原始输出和错误完整保留。
-- Validator 只证明结构和 citation ID 合法，不声称 cited text 真正支持答案；support 由 T-023 judge/人工检查。
+- Validator 只证明结构和 citation ID 合法，不声称 cited text 真正支持答案；support 由 T-023 的 GPT-5.5 High 第二模型复核检查。
 
 ## Runner And Artifacts
 
@@ -85,7 +85,7 @@
 - Smoke 后逐题人工检查 answer、引用文本、unsupported 行为、官方 export、usage 和错误。
 - 离线实现完成后先暂停，取得明确批准再执行五次付费 Smoke。
 - Smoke 通过后再次批准完整 36 题；不自动连续执行。
-- T-007 完成条件：36 条都有合法 answer artifact、官方 export 完整、所有失败已解决或明确记录。
+- T-007 完成条件：36 条都有可检查 artifact；成功答案保持严格结构，provider、parse 或 citation 失败可以显式保留并交由 T-023 固定计入完整分母。
 
 ## Test Plan
 
@@ -173,3 +173,32 @@ Decision: use `enterprise_qa_qwen36_plus_v1` with Prompt V1 for the formal
 36-question run. Prompt V2 is not required before that run. Retrieval-caused
 wrong or partial answers remain visible evaluation cases for T-023; generation
 must not repair them with gold labels or hidden document expansion.
+
+## Formal Run Checkpoint (2026-06-28)
+
+The approved Qwen3.6 Plus run completed all 36 provider calls and met the
+revised inspectable-artifact gate:
+
+- 35 records passed parsing and citation validation.
+- `qst_0190` returned the exact unsupported-answer sentence as bare text rather
+  than the required JSON object. The provider call succeeded, but the strict
+  parser correctly recorded one parse error.
+- `qst_0190` is an existing Dense candidate-pool miss. Its refusal content was
+  appropriate; only the output contract failed.
+- No citation-validation or provider errors occurred. The 35 valid records
+  contain five unsupported answers and 49 total citations.
+- The run used 58,925 total tokens.
+- No official export was written because the runner requires every selected
+  question to pass structural validation.
+
+Artifacts:
+
+```text
+outputs/enterprise_rag/generation/formal_qwen36_plus_v1/results.jsonl
+outputs/enterprise_rag/generation/formal_qwen36_plus_v1/summary.json
+```
+
+Decision: preserve this failed record and do not silently convert its bare text
+into JSON. All 36 questions have inspectable artifacts, so T-007 is complete.
+T-023 keeps `qst_0190` in the evaluation denominator, bypasses judge-based
+repair and document correction for it, and fixes its answer metrics at zero.
