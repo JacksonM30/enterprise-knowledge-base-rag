@@ -191,6 +191,9 @@ Decision:
 - Evaluate Qwen3 reranking only on that candidate source.
 - Dense is the selected V1 first-stage retriever: its formal recall@20 is
   `0.7778`, compared with Hybrid `0.7222` and BM25 `0.5000`.
+- Use Qwen3's reranked top five as the fixed generation context. Over all 36
+  questions it improves document recall@5 from `0.6389` to `0.7500` and MRR
+  from `0.5380` to `0.6829`, with four fixes and no regressions.
 
 Reason:
 - Running reranking over BM25, Dense, and Hybrid separately adds experiment

@@ -81,7 +81,7 @@ Do not:
 
 ### T-010: Evaluate Qwen3 reranking
 
-Status: in_progress
+Status: done
 Priority: P1
 Phase: 5
 Depends on: T-022
@@ -99,7 +99,11 @@ Current state:
 - Five fixed smoke questions completed successfully with no errors. Recall@5
   moved from `0.60` to `1.00`, with two fixes and no regressions; this selected
   sample is integration evidence, not the final quality estimate.
-- The complete 36-question paid run requires separate approval; see
+- The complete run finished 36/36 questions without errors. Recall@5 improved
+  from `0.6389` to `0.7500`, with four fixes and no regressions; MRR improved
+  from `0.5380` to `0.6829`.
+- Eight questions remain candidate-pool misses and `qst_0221` remains an
+  eligible-but-missed case. The reranked top five is fixed for T-007; see
   `T-010_QWEN3_RERANKING.md`.
 
 Done when:

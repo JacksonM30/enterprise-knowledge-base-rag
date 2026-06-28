@@ -116,6 +116,45 @@ This is a positive integration signal, not a final quality claim. All five
 candidate pools contained gold by design, and two questions were deliberately
 chosen because their gold chunks sat below the initial top-five cutoff.
 
+## Full Run Result
+
+The separately approved full run completed all 36 questions on 2026-06-28
+without errors. Every request preserved 20 initial candidates, returned five
+mapped results, and included request ID and token usage.
+
+| Metric | Dense top five | Reranked top five |
+| --- | ---: | ---: |
+| Mean document recall@5 | 0.6389 | 0.7500 |
+| MRR | 0.5380 | 0.6829 |
+
+Reranking fixed four questions and regressed on none:
+
+| Question | Initial gold rank | Reranked gold rank |
+| --- | ---: | ---: |
+| `qst_0040` | 8 | 1 |
+| `qst_0128` | 12 | 1 |
+| `qst_0210` | 7 | 1 |
+| `qst_0248` | 10 | 4 |
+
+By question type, recall@5 changed as follows:
+
+| Type | Dense | Reranked |
+| --- | ---: | ---: |
+| Basic | 0.8421 | 0.9474 |
+| Semantic | 0.3333 | 0.4667 |
+| Intra-document reasoning | 1.0000 | 1.0000 |
+
+Eight questions were candidate-pool misses and therefore impossible for the
+reranker to fix. `qst_0221` was the only remaining eligible-but-missed case:
+its gold document was present at Dense rank 11 but did not enter the reranked
+top five.
+
+The run used 169,474 tokens. Mean rerank latency was about 382 ms and the
+maximum was about 520 ms. Twenty-two final lists contained repeated chunks
+from at least one document, with a maximum concentration of five chunks from
+one document. This remains a generation-context diagnostic; no chunks are
+silently deduplicated.
+
 ## Evaluation Categories
 
 - `fixed`: reranked recall@5 is higher than initial Dense recall@5.
@@ -141,5 +180,5 @@ never overwritten.
 
 1. Offline implementation and tests complete.
 2. Five paid smoke calls complete and all records inspected.
-3. Review the smoke evidence with the user.
-4. Separate approval for the complete 36-question run.
+3. Complete 36-question run finished without errors.
+4. T-010 is complete; the reranked top five is the fixed input to T-007.

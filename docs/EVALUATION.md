@@ -307,3 +307,27 @@ mean rerank latency          ~438 ms
 Because the sample was selected for integration coverage and every candidate
 pool contained gold, these figures are not the final reranking estimate. The
 36-question run remains the decision evidence for T-010.
+
+## Formal Reranking Result
+
+The complete Qwen3 Reranker run processed all 36 frozen Dense top-20 candidate
+pools without errors:
+
+```text
+                              Dense top 5    Reranked top 5
+mean document recall@5        0.6389         0.7500
+MRR                           0.5380         0.6829
+fixed questions               -              4
+regressed questions           -              0
+```
+
+The fixed questions are `qst_0040`, `qst_0128`, `qst_0210`, and `qst_0248`.
+Eight questions remain candidate-pool misses, while `qst_0221` is the only
+question whose gold document was available in the Dense top 20 but remained
+outside the reranked top five.
+
+All 36 records preserve request ID and token usage. The run used 169,474
+tokens, with mean rerank latency of about 382 ms. Same-document concentration
+remains visible: 22 final lists contain repeated document IDs, and one list
+contains five chunks from the same document. These chunks are not
+deduplicated or interpreted as independently verified answer evidence.

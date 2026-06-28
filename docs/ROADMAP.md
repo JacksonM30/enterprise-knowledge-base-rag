@@ -54,7 +54,10 @@ gate. Its artifact-backed runner and offline validation are prepared; the next
 controlled action was a five-question Qwen3 reranking smoke run. It completed
 without errors, improved the selected sample's recall@5 from `0.60` to `1.00`,
 and preserved all three initial hits. This is integration evidence only; the
-next gate is separate approval for the complete 36-question run.
+complete 36-question run then improved recall@5 from `0.6389` to `0.7500` and
+MRR from `0.5380` to `0.6829`, with four fixes, no regressions, and no request
+errors. T-010 is complete; T-007 answer generation with chunk citations is the
+next gate.
 
 ## Phase 1: Foundation Checkpoint
 
