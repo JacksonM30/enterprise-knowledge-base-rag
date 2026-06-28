@@ -146,6 +146,11 @@ Current checkpoint:
 - The next controlled smoke keeps Prompt V1 and the exact contexts fixed while
   changing only the model from `qwen3-8b` to `qwen3.6-plus`. Prompt V2 remains
   deferred unless the stronger model repeats the citation or focus failures.
+- The controlled Plus smoke passed 5/5 with a complete official export. It
+  fixed the out-of-context citation on `qst_0013` and removed the distractor
+  details on `qst_0183`; retrieval-caused failures on `qst_0016` and
+  `qst_0327` remained. `enterprise_qa_qwen36_plus_v1` is selected for the
+  formal run, which still requires explicit approval.
 
 Done when:
 - All 36 core questions produce an answer and `cited_chunk_ids`.

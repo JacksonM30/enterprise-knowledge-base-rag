@@ -138,3 +138,38 @@ same five questions with `qwen3.6-plus` while preserving Prompt V1, retrieval,
 reranking, top five, and validators. This isolates whether the citation and
 answer-focus failures are mainly caused by the 8B generator. Introduce a
 versioned Prompt V2 only if the stronger model retains those failures.
+
+## Qwen3.6 Plus Smoke Checkpoint (2026-06-28)
+
+The controlled rerun changed only the model profile to
+`enterprise_qa_qwen36_plus_v1`, using the provider alias `qwen3.6-plus`. It
+passed the model-selection gate:
+
+- All five records passed parsing and citation validation, and the complete
+  official export was written.
+- `qst_0013` retained the correct two-stage answer and replaced the guessed
+  out-of-context citation with the supplied `chunk_0008`; all three citations
+  were valid and jointly covered the answer.
+- `qst_0183` used only the gold PRD chunk and no longer added the unrelated
+  canary thresholds from a distractor document.
+- `qst_0016` still answered 90 days from the supplied distractor because the
+  30-day gold document was absent from Dense top 20.
+- `qst_0327` still answered only TGU/EU and stated that the Confluence path was
+  missing because the answer-bearing gold-document chunk was absent from Dense
+  top 20.
+- The run used 8,098 total tokens. Mean generation latency was about 3.92
+  seconds and maximum latency was about 7.06 seconds, compared with about 3.15
+  and 6.59 seconds for the 8B smoke.
+
+Artifacts:
+
+```text
+outputs/enterprise_rag/generation/formal_qwen36_plus_smoke_v1/results.jsonl
+outputs/enterprise_rag/generation/formal_qwen36_plus_smoke_v1/summary.json
+outputs/enterprise_rag/generation/formal_qwen36_plus_smoke_v1/official_answers.jsonl
+```
+
+Decision: use `enterprise_qa_qwen36_plus_v1` with Prompt V1 for the formal
+36-question run. Prompt V2 is not required before that run. Retrieval-caused
+wrong or partial answers remain visible evaluation cases for T-023; generation
+must not repair them with gold labels or hidden document expansion.

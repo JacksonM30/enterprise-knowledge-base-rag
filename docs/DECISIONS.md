@@ -248,3 +248,31 @@ Decision needed:
 Constraint:
 - Do not claim automatic answer-quality results until the rubric and model are
   documented and human review is available.
+
+## D-014: Use Qwen3.6 Plus for Formal Answer Generation
+
+Status: accepted
+
+Decision:
+- Use `enterprise_qa_qwen36_plus_v1`, backed by the provider alias
+  `qwen3.6-plus`, for the 36-question T-007 generation run.
+- Keep `enterprise_qa_json_v1`, thinking off, temperature 0, max 1024 tokens,
+  and the frozen T-010 reranked top five unchanged.
+
+Reason:
+- On the same five inputs, Qwen3.6 Plus passed all structural and citation
+  checks, fixed the 8B model's out-of-context citation, and avoided its
+  distractor-driven answer expansion.
+- The two remaining wrong or partial answers were caused by missing retrieval
+  evidence and should remain visible for T-023 rather than being hidden by a
+  generation-stage workaround.
+
+Tradeoff:
+- Mean smoke generation latency increased from about 3.15 to 3.92 seconds.
+- The provider alias is convenient but may advance to a newer backend snapshot;
+  each artifact must continue to preserve its model ID, request ID, date, and
+  full prompt/context.
+
+Revisit when:
+- The formal run introduces repeated structural failures or a materially
+  different model comparison is explicitly requested.
