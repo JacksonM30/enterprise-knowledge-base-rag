@@ -15,10 +15,16 @@ from enterprise_rag.model_clients import get_llm, get_llm_profile
 
 model = get_llm("qwen", temperature=0, max_tokens=1024)
 model = get_llm_profile("enterprise_qa_qwen_v1")
+model = get_llm_profile("enterprise_qa_qwen36_plus_v1")
 ```
 
 Provider connection details live in `providers.py`. Stable project presets live
 in `profiles.py`. API keys are read from environment variables.
+
+Formal answer generation first used `enterprise_qa_qwen_v1` (`qwen3-8b`). The
+controlled follow-up profile `enterprise_qa_qwen36_plus_v1` changes only the
+model to the stable `qwen3.6-plus` alias; prompt, temperature, thinking mode,
+output limit, reranked context, and validators remain fixed.
 
 ## Embeddings
 

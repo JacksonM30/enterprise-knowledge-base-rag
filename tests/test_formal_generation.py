@@ -7,7 +7,10 @@ from pathlib import Path
 from typing import Any
 
 from enterprise_rag.generation.prompts import UNSUPPORTED_ANSWER
-from enterprise_rag.runners.run_formal_generation import run_formal_generation
+from enterprise_rag.runners.run_formal_generation import (
+    QWEN36_PLUS_MODEL_PROFILE,
+    run_formal_generation,
+)
 
 
 class FakeResponse:
@@ -66,6 +69,7 @@ class FormalGenerationTest(unittest.TestCase):
                 reranking_dir=reranking_dir,
                 output_dir=root / "generation",
                 model=model,
+                model_profile=QWEN36_PLUS_MODEL_PROFILE,
                 expected_source_question_count=2,
             )
 
@@ -73,6 +77,11 @@ class FormalGenerationTest(unittest.TestCase):
             self.assertEqual(result["unsupported_count"], 1)
             generated = _read_jsonl(root / "generation" / "results.jsonl")
             self.assertEqual(len(generated), 2)
+            self.assertEqual(
+                generated[0]["run"]["model_profile"],
+                QWEN36_PLUS_MODEL_PROFILE,
+            )
+            self.assertEqual(generated[0]["run"]["model"], "qwen3.6-plus")
             self.assertNotIn("gold_answer", generated[0]["question"])
             self.assertNotIn("expected_doc_ids", generated[0]["question"])
             self.assertEqual(

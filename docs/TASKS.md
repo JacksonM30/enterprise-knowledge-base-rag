@@ -143,6 +143,9 @@ Current checkpoint:
   (`qst_0016`), one answer with unrequested distractor details (`qst_0183`),
   and one missing answer-bearing chunk despite a gold-document hit
   (`qst_0327`). See `T-007_ANSWER_GENERATION.md`.
+- The next controlled smoke keeps Prompt V1 and the exact contexts fixed while
+  changing only the model from `qwen3-8b` to `qwen3.6-plus`. Prompt V2 remains
+  deferred unless the stronger model repeats the citation or focus failures.
 
 Done when:
 - All 36 core questions produce an answer and `cited_chunk_ids`.

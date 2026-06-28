@@ -46,8 +46,16 @@ DEFAULT_SMOKE_OUTPUT_DIR = (
 DEFAULT_FULL_OUTPUT_DIR = (
     PROJECT_ROOT / "outputs/enterprise_rag/generation/formal_qwen3_8b_v1"
 )
+QWEN36_PLUS_SMOKE_OUTPUT_DIR = (
+    PROJECT_ROOT
+    / "outputs/enterprise_rag/generation/formal_qwen36_plus_smoke_v1"
+)
+QWEN36_PLUS_FULL_OUTPUT_DIR = (
+    PROJECT_ROOT / "outputs/enterprise_rag/generation/formal_qwen36_plus_v1"
+)
 FORMAL_GENERATION_SCHEMA_VERSION = "enterprise_generation_v1"
 FORMAL_MODEL_PROFILE = "enterprise_qa_qwen_v1"
+QWEN36_PLUS_MODEL_PROFILE = "enterprise_qa_qwen36_plus_v1"
 FORMAL_SMOKE_QUESTION_IDS = (
     "qst_0011",
     "qst_0013",
@@ -63,14 +71,18 @@ def run_formal_generation(
     reranking_dir: Path = DEFAULT_RERANKING_DIR,
     output_dir: Path | None = None,
     model: Any | None = None,
+    model_profile: str = FORMAL_MODEL_PROFILE,
     expected_source_question_count: int = FORMAL_QUESTION_COUNT,
     smoke_question_ids: Sequence[str] = FORMAL_SMOKE_QUESTION_IDS,
 ) -> dict[str, Any]:
     """Generate answers for a smoke subset or all frozen formal questions."""
     if mode not in {"smoke", "full"}:
         raise ValueError("mode must be 'smoke' or 'full'")
-    resolved_output_dir = output_dir or (
-        DEFAULT_SMOKE_OUTPUT_DIR if mode == "smoke" else DEFAULT_FULL_OUTPUT_DIR
+    if model_profile not in PROFILES:
+        raise ValueError(f"Unknown model profile: {model_profile}")
+    resolved_output_dir = output_dir or _default_output_dir(
+        mode=mode,
+        model_profile=model_profile,
     )
     source_records = _preflight(
         reranking_dir=reranking_dir,
@@ -84,16 +96,17 @@ def run_formal_generation(
     )
 
     # Model construction happens only after every local source check passes.
-    chat_model = model or get_llm_profile(FORMAL_MODEL_PROFILE)
+    chat_model = model or get_llm_profile(model_profile)
+    profile = PROFILES[model_profile]
     source_results_path = reranking_dir / "results.jsonl"
     run_metadata = {
         "mode": mode,
-        "model_profile": FORMAL_MODEL_PROFILE,
-        "provider": PROFILES[FORMAL_MODEL_PROFILE]["provider"],
-        "model": PROFILES[FORMAL_MODEL_PROFILE]["model"],
+        "model_profile": model_profile,
+        "provider": profile["provider"],
+        "model": profile["model"],
         "model_parameters": {
             key: value
-            for key, value in PROFILES[FORMAL_MODEL_PROFILE].items()
+            for key, value in profile.items()
             if key not in {"provider", "model"}
         },
         "prompt_id": ENTERPRISE_QA_JSON_V1.id,
@@ -375,6 +388,25 @@ def _select_records(
     return [by_id[question_id] for question_id in smoke_question_ids]
 
 
+def _default_output_dir(*, mode: str, model_profile: str) -> Path:
+    directories = {
+        FORMAL_MODEL_PROFILE: {
+            "smoke": DEFAULT_SMOKE_OUTPUT_DIR,
+            "full": DEFAULT_FULL_OUTPUT_DIR,
+        },
+        QWEN36_PLUS_MODEL_PROFILE: {
+            "smoke": QWEN36_PLUS_SMOKE_OUTPUT_DIR,
+            "full": QWEN36_PLUS_FULL_OUTPUT_DIR,
+        },
+    }
+    try:
+        return directories[model_profile][mode]
+    except KeyError as exc:
+        raise ValueError(
+            f"No formal generation output directory for profile: {model_profile}"
+        ) from exc
+
+
 def _public_question(question: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": str(question["id"]),
@@ -549,12 +581,18 @@ def _main() -> None:
         type=Path,
         default=DEFAULT_RERANKING_DIR,
     )
+    parser.add_argument(
+        "--model-profile",
+        choices=(FORMAL_MODEL_PROFILE, QWEN36_PLUS_MODEL_PROFILE),
+        default=FORMAL_MODEL_PROFILE,
+    )
     parser.add_argument("--output-dir", type=Path)
     args = parser.parse_args()
     result = run_formal_generation(
         mode=args.mode,
         reranking_dir=resolve_path(args.reranking_dir),
         output_dir=resolve_path(args.output_dir) if args.output_dir else None,
+        model_profile=args.model_profile,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))
 

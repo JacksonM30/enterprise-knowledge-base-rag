@@ -4,7 +4,7 @@
 
 实现一套可追溯、可校验、兼容官方评测的答案生成流程。复用归档项目中成熟的 prompt/parser/artifact 模式，但不复用 PubMedQA/SciFact schema。
 
-生成模型固定为现有 `enterprise_qa_qwen_v1`：`qwen3-8b`、temperature 0、thinking off、max 1024 tokens。输入固定为 T-010 保存的 reranked top-5，不重新检索、重排或去重。
+首次 Smoke 使用 `enterprise_qa_qwen_v1`：`qwen3-8b`、temperature 0、thinking off、max 1024 tokens。受控模型复查只把 profile 改为 `enterprise_qa_qwen36_plus_v1`（稳定别名 `qwen3.6-plus`），其余参数和 Prompt V1 不变。输入固定为 T-010 保存的 reranked top-5，不重新检索、重排或去重。
 
 ## Prompt And Parsing
 
@@ -133,8 +133,8 @@ outputs/enterprise_rag/generation/formal_qwen3_8b_smoke_v1/results.jsonl
 outputs/enterprise_rag/generation/formal_qwen3_8b_smoke_v1/summary.json
 ```
 
-Decision gate: do not run all 36 questions from this prompt checkpoint. First
-make one versioned prompt correction that reinforces the exact allowed citation
-IDs and asks the model not to add adjacent unrequested details, then run a new
-five-question smoke after explicit paid-call approval. Do not change retrieval,
-reranking, top five, or the two-track evaluation boundary as part of that fix.
+Decision gate: do not run all 36 questions from this checkpoint. First rerun the
+same five questions with `qwen3.6-plus` while preserving Prompt V1, retrieval,
+reranking, top five, and validators. This isolates whether the citation and
+answer-focus failures are mainly caused by the 8B generator. Introduce a
+versioned Prompt V2 only if the stronger model retains those failures.
