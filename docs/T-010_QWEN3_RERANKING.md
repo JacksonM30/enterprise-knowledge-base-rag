@@ -92,6 +92,30 @@ After the run, inspect all five records rather than only the aggregate score:
 Smoke is not used as the final quality estimate. It validates the request,
 mapping, artifact, and metric path before the complete run.
 
+### Smoke Result
+
+The approved smoke run completed on 2026-06-28 with five successful requests
+and no errors. Every record preserved 20 candidates, returned exactly five
+mapped results, and included request ID, token usage, latency, and relevance
+scores.
+
+| Question | Initial gold rank | Reranked gold rank | Outcome |
+| --- | ---: | ---: | --- |
+| `qst_0011` | 1 | 1 | preserved hit |
+| `qst_0128` | 12 | 1 | fixed |
+| `qst_0210` | 7 | 1 | fixed |
+| `qst_0236` | 5 | 1 | preserved hit |
+| `qst_0327` | 1 | 1 | preserved hit |
+
+Across this deliberately selected sample, mean document recall@5 moved from
+`0.60` to `1.00`, and MRR moved from `0.44` to `1.00`. The five calls used
+23,747 tokens. Mean rerank latency was about 438 ms and the maximum was about
+496 ms.
+
+This is a positive integration signal, not a final quality claim. All five
+candidate pools contained gold by design, and two questions were deliberately
+chosen because their gold chunks sat below the initial top-five cutoff.
+
 ## Evaluation Categories
 
 - `fixed`: reranked recall@5 is higher than initial Dense recall@5.
@@ -116,6 +140,6 @@ never overwritten.
 ## Gates
 
 1. Offline implementation and tests complete.
-2. Explicit approval for the five paid smoke calls.
-3. Review every smoke record with the user.
+2. Five paid smoke calls complete and all records inspected.
+3. Review the smoke evidence with the user.
 4. Separate approval for the complete 36-question run.

@@ -287,3 +287,23 @@ Dense fixes 12 BM25 questions and regresses on 2. Hybrid fixes no Dense
 question at top 20 and regresses on `qst_0128` and `qst_0221`. Dense is
 therefore selected as the V1 first-stage retriever. Full evidence is documented
 in `T-022_FORMAL_RETRIEVER_SELECTION.md`.
+
+## Formal Reranking Smoke
+
+The five-question Qwen3 Reranker smoke reused the frozen Dense top-20 artifacts
+and returned a final top five without rerunning retrieval. All five requests
+succeeded. Two deliberately selected low-rank gold candidates moved into the
+final list, while three initial hits were preserved:
+
+```text
+initial Dense recall@5       0.60
+reranked recall@5            1.00
+fixed questions              qst_0128, qst_0210
+regressed questions          none
+total tokens                 23,747
+mean rerank latency          ~438 ms
+```
+
+Because the sample was selected for integration coverage and every candidate
+pool contained gold, these figures are not the final reranking estimate. The
+36-question run remains the decision evidence for T-010.

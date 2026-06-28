@@ -51,8 +51,10 @@ and `0.7222`, respectively, with 36/36 successful questions and 20 candidates
 per question. Dense is selected because Hybrid fixes no Dense miss and
 regresses on two questions. T-022 is complete; T-010 reranking is the next
 gate. Its artifact-backed runner and offline validation are prepared; the next
-controlled action is a separately approved five-question Qwen3 reranking smoke
-run.
+controlled action was a five-question Qwen3 reranking smoke run. It completed
+without errors, improved the selected sample's recall@5 from `0.60` to `1.00`,
+and preserved all three initial hits. This is integration evidence only; the
+next gate is separate approval for the complete 36-question run.
 
 ## Phase 1: Foundation Checkpoint
 

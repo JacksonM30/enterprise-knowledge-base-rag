@@ -96,8 +96,11 @@ Current state:
   Chroma or embedding queries.
 - Offline tests cover 20-to-5 mapping, fixed/regressed metrics, source
   validation, and explicit per-question failures without fallback.
-- Five fixed smoke questions passed source preflight. Paid smoke calls require
-  explicit approval; see `T-010_QWEN3_RERANKING.md`.
+- Five fixed smoke questions completed successfully with no errors. Recall@5
+  moved from `0.60` to `1.00`, with two fixes and no regressions; this selected
+  sample is integration evidence, not the final quality estimate.
+- The complete 36-question paid run requires separate approval; see
+  `T-010_QWEN3_RERANKING.md`.
 
 Done when:
 - Three to five paid calls are inspected before the complete run.
