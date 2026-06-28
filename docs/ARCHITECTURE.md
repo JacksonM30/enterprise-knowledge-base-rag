@@ -10,8 +10,10 @@ EnterpriseRAG release archives
   -> chunks.jsonl
   -> Passage[]
   -> BM25 / dense / hybrid retrieval
-  -> optional reranker
+  -> selected Dense retrieval and Qwen3 reranking
   -> retrieval artifacts
+  -> Qwen3.6 Plus answers with cited chunk IDs
+  -> prepared EnterpriseRAG-Bench v1 / GLM-5.2 evaluation input
 ```
 
 The source files remain the source of truth. Mini and formal manifest builders
@@ -32,8 +34,9 @@ EnterpriseRAG-Bench v1.0.0 Confluence archives
   -> BM25 + Chroma Dense + Hybrid
   -> selected candidate retriever
   -> Qwen3 reranker
-  -> answer generation with cited chunk IDs
-  -> retrieval, answer, and citation artifacts
+  -> answer generation with cited chunk IDs (implemented)
+  -> pinned answer evaluator and GLM-5.2 transport (implemented offline)
+  -> answer and citation evaluation artifacts (paid run pending)
   -> read-only FastAPI
 ```
 
@@ -59,6 +62,7 @@ src/enterprise_rag/
     reranker.py         provider-independent reranking contract
     reranking.py        retrieve-then-rerank composition
   model_clients/        chat, embedding, and reranker clients
+  evaluation/           retrieval metrics and pinned answer-eval adaptation
   runners/              corpus and chunk build entrypoints
 ```
 
@@ -113,6 +117,8 @@ ChunkStore ID is an integrity error, not a fallback case.
   future source lookup.
 - Retrieval code ranks `Passage` objects.
 - Model clients only construct external model capabilities.
+- The answer evaluator owns the pinned rubric and correction flow; its GLM
+  adapter owns only Chat Completions transport and safe traces.
 - Runners orchestrate flows but do not own domain logic.
 - Generated outputs, raw corpora, caches, and indexes stay Git ignored.
 - The future Chroma index is a rebuildable, versioned derivative of the source

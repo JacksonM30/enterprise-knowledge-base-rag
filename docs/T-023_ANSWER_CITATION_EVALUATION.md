@@ -14,14 +14,19 @@ High in the web application, not described as human evaluation.
 
 ## Current Handoff Checkpoint
 
-- The code-only official snapshot is already preserved under
+- Section 1 is complete in commit `ecaaf65`: T-007 is closed with 35 valid
+  records and one preserved `qst_0190` format failure, and T-023 is active.
+- The code-only official snapshot is preserved under
   `third_party/enterprise_rag_bench_v1/`; its temporary 5.1 GB clone and
   benchmark data were deleted.
-- T-007 closure documentation and its checkpoint commit are not complete.
-- No active evaluator adaptation, GLM adapter, 36-row evaluation input, or GPT
-  web-review prompt has been implemented yet.
-- No GLM-5.2 evaluation request has been sent. The next execution step remains
-  Section 1, followed by the offline implementation in Sections 2-3.
+- The active evaluator adaptation, GLM adapter, formal runner, four boundary
+  tests, and GPT web-review prompt are implemented.
+- Offline preparation produced 36 unique answer rows, one forced-zero failure,
+  and a verified 55-document source map under
+  `outputs/enterprise_rag/evaluation/formal_glm52_v1/`.
+- The complete repository suite passes 109 tests. No GLM-5.2 request has been
+  sent. The next step is to commit this offline checkpoint and obtain explicit
+  approval before Section 4's paid smoke.
 
 ## 1. Close T-007 and Commit
 

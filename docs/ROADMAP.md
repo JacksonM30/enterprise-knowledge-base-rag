@@ -58,7 +58,10 @@ complete 36-question run then improved recall@5 from `0.6389` to `0.7500` and
 MRR from `0.5380` to `0.6829`, with four fixes, no regressions, and no request
 errors. T-010 is complete. T-007 then completed all 36 generation calls: 35
 records are structurally valid, while `qst_0190` is preserved as one explicit
-format failure. T-023 answer and citation evaluation is the current gate.
+format failure. T-023 answer and citation evaluation is the current gate. Its
+offline evaluator, GLM transport, four boundary tests, and 36-row input are
+prepared; no paid judge request has been sent. The next controlled action is
+the approved five-question GLM smoke.
 
 ## Phase 1: Foundation Checkpoint
 

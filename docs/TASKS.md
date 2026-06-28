@@ -184,6 +184,17 @@ Plan required: yes
 Why now:
 - Portfolio claims require evidence beyond retrieval recall.
 
+Current checkpoint:
+- T-007 is closed with 35 valid generation records and one preserved
+  `qst_0190` format failure.
+- The immutable EnterpriseRAG-Bench snapshot, GLM-5.2 streaming adapter, pinned
+  evaluator adaptation, formal runner, and four boundary tests are implemented.
+- Offline preparation produced 36 unique answer rows, one forced-zero failure,
+  and a verified 55-document source map.
+- The complete repository suite passes 109 tests. No GLM evaluation request has
+  been sent; the next gate is explicit approval for the fixed five-question
+  paid smoke.
+
 Done when:
 - The pinned EnterpriseRAG-Bench v1 evaluator is adapted only at the model
   transport and artifact boundaries, using GLM-5.2 as the independent judge.
