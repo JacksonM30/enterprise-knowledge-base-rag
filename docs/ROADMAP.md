@@ -50,7 +50,9 @@ BM25, Dense, and Hybrid reached mean document recall@20 of `0.5000`, `0.7778`,
 and `0.7222`, respectively, with 36/36 successful questions and 20 candidates
 per question. Dense is selected because Hybrid fixes no Dense miss and
 regresses on two questions. T-022 is complete; T-010 reranking is the next
-gate.
+gate. Its artifact-backed runner and offline validation are prepared; the next
+controlled action is a separately approved five-question Qwen3 reranking smoke
+run.
 
 ## Phase 1: Foundation Checkpoint
 

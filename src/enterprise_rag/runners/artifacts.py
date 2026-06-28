@@ -8,6 +8,7 @@ from typing import Any
 
 from enterprise_rag.retrieval.base import RetrievalResult
 from enterprise_rag.retrieval.reranking import RerankingRetrievalTrace
+from enterprise_rag.retrieval.types import Passage
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -26,6 +27,39 @@ def retrieval_record(result: RetrievalResult) -> dict[str, Any]:
         "metadata": dict(passage.metadata),
         "retrieval_metadata": dict(result.metadata),
     }
+
+
+def retrieval_result_from_record(record: dict[str, Any]) -> RetrievalResult:
+    """Restore one inspectable retrieval record without changing its ranking."""
+    metadata = record.get("metadata")
+    retrieval_metadata = record.get("retrieval_metadata")
+    if not isinstance(metadata, dict):
+        raise ValueError("Retrieval record metadata must be an object")
+    if not isinstance(retrieval_metadata, dict):
+        raise ValueError("Retrieval record retrieval_metadata must be an object")
+    passage_id = str(record.get("passage_id") or "").strip()
+    if not passage_id:
+        raise ValueError("Retrieval record is missing passage_id")
+    rank = int(record["rank"])
+    if rank <= 0:
+        raise ValueError("Retrieval record rank must be positive")
+    score = record.get("score")
+    top_level_doc_id = record.get("doc_id")
+    if top_level_doc_id is not None and str(metadata.get("doc_id")) != str(
+        top_level_doc_id
+    ):
+        raise ValueError("Retrieval record doc_id does not match metadata")
+    return RetrievalResult(
+        passage=Passage(
+            id=passage_id,
+            title=str(record.get("title") or ""),
+            text=str(record.get("text") or ""),
+            metadata=dict(metadata),
+        ),
+        score=float(score) if score is not None else None,
+        rank=rank,
+        metadata=dict(retrieval_metadata),
+    )
 
 
 def reranking_trace_record(trace: RerankingRetrievalTrace) -> dict[str, Any]:

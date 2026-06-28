@@ -81,7 +81,7 @@ Do not:
 
 ### T-010: Evaluate Qwen3 reranking
 
-Status: todo
+Status: in_progress
 Priority: P1
 Phase: 5
 Depends on: T-022
@@ -90,6 +90,14 @@ Plan required: yes
 Why now:
 - The candidate retriever is fixed, so reranking can answer one clear
   question: whether top-20 candidates become a better final top five.
+
+Current state:
+- The formal runner reads the frozen Dense top-20 artifact without rerunning
+  Chroma or embedding queries.
+- Offline tests cover 20-to-5 mapping, fixed/regressed metrics, source
+  validation, and explicit per-question failures without fallback.
+- Five fixed smoke questions passed source preflight. Paid smoke calls require
+  explicit approval; see `T-010_QWEN3_RERANKING.md`.
 
 Done when:
 - Three to five paid calls are inspected before the complete run.

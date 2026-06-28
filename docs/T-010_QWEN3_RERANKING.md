@@ -1,0 +1,121 @@
+# T-010: Qwen3 Reranking
+
+## Purpose
+
+Test whether Qwen3 Reranker improves the final top five drawn from the selected
+Dense top-20 candidate pool. T-010 does not run retrieval again and does not
+change which 20 chunks were available to the second stage.
+
+## Frozen Input
+
+The source is the T-022 Dense artifact:
+
+```text
+outputs/enterprise_rag/retrieval/formal_dense_text_embedding_v4_d1024_v1/results.jsonl
+```
+
+Each question already contains the exact ranked 20 chunks returned by Chroma,
+including chunk text, title, metadata, Dense distance, and original rank. The
+runner restores these records into `RetrievalResult` objects and verifies:
+
+- the run is the formal Dense run over 36 questions and 68,625 chunks;
+- all source questions succeeded;
+- every question has exactly 20 candidates with ranks 1 through 20;
+- the embedding model and dimensions match the formal index identity;
+- the target output directory does not already exist.
+
+This design is important because rerunning Dense could create a different
+candidate pool. Reusing the artifact makes the experiment answer only one
+question: given the same 20 chunks, does reranking choose a better five?
+
+## What One Rerank Call Does
+
+For one question, the runner sends Qwen3 Reranker:
+
+```text
+query: the original question
+documents: 20 strings formatted as "Title: {title}\n\n{chunk text}"
+top_n: 5
+instruction: retrieve passages containing evidence needed to answer the question
+```
+
+The API returns candidate indexes and relevance scores. Candidate indexes are
+mapped back to the original chunk objects, so the output keeps the source
+chunk ID, document ID, Dense rank, Dense score, and complete metadata. No
+document-level deduplication or result backfilling occurs.
+
+The artifact preserves three views:
+
+1. **Candidate pool:** Dense top 20. Its recall@20 is the upper bound; the
+   reranker cannot recover a gold document absent from this list.
+2. **Initial top five:** the first five Dense chunks before reranking.
+3. **Reranked top five:** Qwen3's selected five from the same pool.
+
+Reranker improvement is measured by comparing views 2 and 3 at the same
+cutoff. Comparing Dense recall@20 directly with reranked recall@5 would be an
+invalid comparison because the list sizes differ.
+
+## Smoke Run
+
+Smoke is a five-request integration check before spending on all 36 questions:
+
+| Question | Type | Initial gold rank | Why included |
+| --- | --- | ---: | --- |
+| `qst_0011` | Basic | 1 | Check that reranking preserves an easy correct result. |
+| `qst_0128` | Basic | 12 | Check whether a low candidate can be promoted into top five. |
+| `qst_0210` | Semantic | 7 | Test semantic promotion just outside the final cutoff. |
+| `qst_0236` | Semantic | 5 | Test behavior exactly at the top-five boundary. |
+| `qst_0327` | Intra-document reasoning | 1 | Cover the reasoning question type and detect regression. |
+
+The smoke command is:
+
+```sh
+conda run -n LLM python -m enterprise_rag.runners.run_formal_reranking \
+  --mode smoke
+```
+
+The output directory is:
+
+```text
+outputs/enterprise_rag/reranking/formal_dense_qwen3_rerank_smoke_v1/
+```
+
+After the run, inspect all five records rather than only the aggregate score:
+
+- exactly 20 initial candidates and five reranked results;
+- every reranked chunk maps to one original candidate index;
+- original and new ranks and scores are preserved;
+- request ID, usage and latency are recorded when returned;
+- low-rank gold chunks move as expected without losing both rank-1 controls;
+- failures have an empty reranked list and explicit error, never fallback.
+
+Smoke is not used as the final quality estimate. It validates the request,
+mapping, artifact, and metric path before the complete run.
+
+## Evaluation Categories
+
+- `fixed`: reranked recall@5 is higher than initial Dense recall@5.
+- `regressed`: reranked recall@5 is lower.
+- `candidate_pool_miss`: Dense top 20 contains no expected document; reranking
+  cannot fix the question.
+- `eligible_but_missed`: the candidate pool contains gold, but neither initial
+  nor reranked top five includes it.
+- `preserved_hit` or `preserved_partial_hit`: recall@5 is unchanged and remains
+  positive.
+
+Repeated chunks from one document are reported as concentration diagnostics.
+They are not treated as multiple independent pieces of answer evidence.
+
+## Failure Policy
+
+Formal evaluation uses no retries, resume system, or silent fallback. A failed
+question records the exception and an empty reranked result, then the runner
+continues with later questions. Smoke and full outputs are separate and are
+never overwritten.
+
+## Gates
+
+1. Offline implementation and tests complete.
+2. Explicit approval for the five paid smoke calls.
+3. Review every smoke record with the user.
+4. Separate approval for the complete 36-question run.

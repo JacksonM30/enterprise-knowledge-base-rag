@@ -62,4 +62,8 @@ Use `retrieve_with_trace()` when artifacts need initial candidates, reranked
 results, latency, token usage, request ID, and failure status. API errors surface
 by default; `fallback_on_error=True` explicitly preserves first-stage order.
 
+Formal T-010 evaluation does not rerun Dense retrieval. It restores the frozen
+top-20 records from the T-022 artifact and calls the same `Reranker` interface,
+ensuring that only second-stage ordering changes.
+
 Do not hardcode API keys or silently fall back to another provider.
