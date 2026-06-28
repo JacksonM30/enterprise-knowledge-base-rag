@@ -312,7 +312,7 @@ class RetrievalEvaluationTests(unittest.TestCase):
             self.assertEqual(summary["component_retrievers"], ["bm25", "dense"])
             self.assertEqual(
                 result["retrieved_passages"][0]["retrieval_metadata"]["fusion"],
-                "langchain_ensemble_rrf",
+                "weighted_rrf",
             )
             self.assertIn(
                 "doc_id",

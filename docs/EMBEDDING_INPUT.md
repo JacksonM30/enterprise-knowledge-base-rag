@@ -45,6 +45,13 @@ The embedding input renderer is therefore a small formatting boundary. It
 creates the text sent to the embedding model without mutating the underlying
 `Passage`.
 
+This means Chroma's returned `document` is intentionally not treated as the
+answer context. That `document` is search text: it may include a title or other
+future embedding-only context that helps vector similarity, but it is not the
+authoritative source chunk. Retrieval should use the Chroma result ID, load the
+original `Passage` from ChunkStore, and let the downstream stage render the
+format it needs.
+
 The implemented public contract is:
 
 ```python
@@ -70,6 +77,22 @@ This preserves two useful guarantees:
 index and returns chunk IDs; it is not required to persist enough metadata to
 reconstruct the complete Passage. A read-only ChunkStore performs that lookup
 and can later support `/sources/{chunk_id}`.
+
+Generation will need a separate context renderer. It can include the title
+again, but as explicit context rather than as part of the raw chunk body, for
+example:
+
+```text
+Chunk ID: ...
+Title: ...
+Text:
+...
+```
+
+This is not duplicate work. The embedding renderer answers "what text should
+the vector model see?", while the generation renderer answers "what structured
+context should the LLM see?". Keeping both derived from the original Passage
+prevents the Chroma index from becoming the source of truth.
 
 An alternative would be to add a separate indexed-text field to `Passage`.
 However, that still requires distinguishing original text from

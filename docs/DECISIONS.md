@@ -189,10 +189,14 @@ Status: accepted
 Decision:
 - Select the first-stage retriever by candidate document recall at 20.
 - Evaluate Qwen3 reranking only on that candidate source.
+- Dense is the selected V1 first-stage retriever: its formal recall@20 is
+  `0.7778`, compared with Hybrid `0.7222` and BM25 `0.5000`.
 
 Reason:
 - Running reranking over BM25, Dense, and Hybrid separately adds experiment
   complexity without serving the main system-selection question.
+- Hybrid fixes no Dense top-20 miss and regresses on `qst_0128` and
+  `qst_0221`, so it provides no candidate-coverage advantage for reranking.
 
 Revisit when:
 - Candidate recall is tied and per-question evidence shows materially

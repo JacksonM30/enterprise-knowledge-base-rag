@@ -30,6 +30,12 @@ question
   -> RetrievalResult[original Passage]
 ```
 
+The retrieved Chroma `document` is not used as the returned passage text. It is
+the embedding input that made the vector searchable, not the authoritative
+chunk. This allows Dense retrieval to search over `title + chunk_text` while
+citations, source display, and later answer context rendering still start from
+the original `Passage`.
+
 ## Boundary
 
 Chroma does not decide corpus selection, chunk boundaries, metadata semantics,
@@ -109,6 +115,12 @@ The Chroma record ID is the canonical chunk ID. Full text, title, source
 offsets, hashes, and nested provenance remain in ChunkStore. The rendered
 Chroma `document` exists for embedding/index inspection and must not be used as
 answer context or citation text.
+
+When answer generation is added, it should render context from hydrated
+Passages, not from Chroma documents. That renderer may include `Passage.title`
+again, but as a structured field such as `Title: ...` next to the original
+chunk body. The same title can therefore appear in both embedding input and LLM
+context without being written into `Passage.text`.
 
 ## Deferred
 

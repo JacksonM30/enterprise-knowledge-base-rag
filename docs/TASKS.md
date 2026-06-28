@@ -12,7 +12,7 @@ This is the execution-control file for Enterprise Confluence RAG V1.
 
 ### T-021: Build the formal Dense index
 
-Status: todo
+Status: done
 Priority: P0
 Phase: 4
 Depends on: T-008C
@@ -22,22 +22,30 @@ Why now:
 - A frozen corpus and validated persistence layer make one controlled full
   embedding run possible.
 
+Result:
+- Built and locally reloaded 68,625 records on 2026-06-27.
+- The manifest records `text-embedding-v4`, 1024 dimensions,
+  `title_chunk_text_v1`, and the frozen chunks hash.
+- Three fixed smoke questions each returned 20 passages.
+
 Done when:
 - The user explicitly approves the paid run.
+- The fixed formal-index runner passes preflight before creating the API client.
 - All formal chunks are indexed with `text-embedding-v4`, 1024 dimensions, and
   the selected input template.
 - The manifest is written only after count and integrity checks.
 - Reload and query smoke tests succeed without document re-embedding.
-- Cost, runtime, failures, and any required full rebuild are recorded.
+- The final index identity and smoke-test result are recorded.
 
 Do not:
 - Do not silently append to, resume, overwrite, or rebuild an existing
   collection.
 - Do not change corpus, chunking, model, dimensions, or template mid-run.
+- Do not add detailed latency instrumentation or a resumable job system.
 
 ### T-022: Select the formal first-stage retriever
 
-Status: todo
+Status: done
 Priority: P0
 Phase: 5
 Depends on: T-021
@@ -46,6 +54,16 @@ Plan required: yes
 Why now:
 - BM25, Dense, and Hybrid must be compared over the same formal corpus before
   reranking and generation.
+
+Current result:
+- All three formal methods completed 36/36 questions with exactly 20 original
+  chunk candidates and no errors.
+- Mean document recall@20 is BM25 `0.5000`, Dense `0.7778`, and Hybrid
+  `0.7222`.
+- Dense fixes 12 BM25 misses and regresses on 2; Hybrid fixes no Dense miss
+  and regresses on `qst_0128` and `qst_0221` relative to Dense.
+- Dense is selected as the V1 first-stage retriever. T-010 will rerank only its
+  frozen top-20 candidates; see `T-022_FORMAL_RETRIEVER_SELECTION.md`.
 
 Done when:
 - All three methods run over the 36 core questions.

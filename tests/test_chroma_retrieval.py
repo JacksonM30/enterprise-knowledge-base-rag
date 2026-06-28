@@ -38,6 +38,16 @@ class RecordingEmbeddings(Embeddings):
         return [value / magnitude for value in values]
 
 
+class BatchRecordingEmbeddings(RecordingEmbeddings):
+    def __init__(self, *, size: int = 8) -> None:
+        super().__init__(size=size)
+        self.document_batches: list[list[str]] = []
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        self.document_batches.append(list(texts))
+        return super().embed_documents(texts)
+
+
 class ChunkStoreTests(unittest.TestCase):
     def test_get_many_preserves_requested_order(self) -> None:
         first, second = _passages()
@@ -137,6 +147,29 @@ class ChromaDenseRetrieverTests(unittest.TestCase):
                     for result in results
                 )
             )
+
+    def test_build_inserts_passages_in_bounded_batches(self) -> None:
+        passages = _passages()
+        store = ChunkStore(passages)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            model = BatchRecordingEmbeddings()
+            retriever = ChromaDenseRetriever.build(
+                chunk_store=store,
+                embedding_model=model,
+                persist_directory=Path(tmp) / "chroma",
+                collection_name="batch_collection",
+                insert_batch_size=1,
+            )
+
+            self.assertEqual(
+                model.document_batches,
+                [
+                    ["Rollback Procedure\n\nRestore the previous release."],
+                    ["Cafeteria Guide\n\nLunch is served at noon."],
+                ],
+            )
+            self.assertEqual(retriever.count(), len(passages))
 
     def test_chroma_metadata_contains_only_filter_fields(self) -> None:
         first, second = _passages()

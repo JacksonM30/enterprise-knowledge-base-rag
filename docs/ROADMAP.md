@@ -40,7 +40,17 @@ Phase 3 and the T-020 embedding-input decision are complete. Formal Dense V1
 will use `title_chunk_text_v1`, and T-008A has implemented its renderer. The
 basic Chroma index and ChunkStore hydration are also implemented in T-008B.
 T-008C added a minimal Chroma manifest lifecycle. The next gate is T-021: one
-approved formal Dense index build.
+approved formal Dense index build. The first paid attempt exposed Chroma's
+local upsert-size limit; bounded insertion fixed that defect. The second build
+completed on 2026-06-27 with 68,625 persisted records, a valid manifest, a
+clean reload, and three successful top-20 smoke queries. T-021 is complete;
+the next gate is T-022, a controlled BM25, Dense, and Hybrid comparison over
+the same 36 core questions. The formal comparison completed on 2026-06-28:
+BM25, Dense, and Hybrid reached mean document recall@20 of `0.5000`, `0.7778`,
+and `0.7222`, respectively, with 36/36 successful questions and 20 candidates
+per question. Dense is selected because Hybrid fixes no Dense miss and
+regresses on two questions. T-022 is complete; T-010 reranking is the next
+gate.
 
 ## Phase 1: Foundation Checkpoint
 

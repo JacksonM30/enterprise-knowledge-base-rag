@@ -13,6 +13,7 @@ from langchain_core.embeddings import Embeddings
 from enterprise_rag.corpus.release import sha256_file
 from enterprise_rag.retrieval.chroma import (
     DEFAULT_CHROMA_COLLECTION,
+    DEFAULT_CHROMA_INSERT_BATCH_SIZE,
     DEFAULT_CHROMA_TOP_K,
     ChromaDenseRetriever,
 )
@@ -35,6 +36,7 @@ def build_chroma_index(
     embedding_template: str = TITLE_CHUNK_TEXT_V1,
     collection_name: str = DEFAULT_CHROMA_COLLECTION,
     top_k: int = DEFAULT_CHROMA_TOP_K,
+    insert_batch_size: int = DEFAULT_CHROMA_INSERT_BATCH_SIZE,
 ) -> ChromaDenseRetriever:
     """Build a complete local Chroma index and write its manifest last."""
     if index_dir.exists():
@@ -57,6 +59,7 @@ def build_chroma_index(
         collection_name=collection_name,
         template_id=embedding_template,
         top_k=top_k,
+        insert_batch_size=insert_batch_size,
     )
     _validate_chroma_ids(retriever, chunk_store)
     _write_manifest_atomic(index_dir / CHROMA_MANIFEST_FILENAME, manifest)

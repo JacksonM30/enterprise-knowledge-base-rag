@@ -103,18 +103,63 @@ def run_enterprise_retrieval(
         top_k=top_k,
         embedding_cache_dir=embedding_cache_dir,
     )
+    return evaluate_retriever(
+        questions=questions,
+        passages=passages,
+        questions_path=questions_path,
+        chunks_path=chunks_path,
+        output_dir=output_dir,
+        retriever=retriever,
+        retriever_name=retriever_name,
+        top_k=top_k,
+        recall_ks=recall_ks,
+        run_metadata=run_metadata,
+        index_build_latency_ms=index_build_latency_ms,
+        print_summary=print_summary,
+    )
+
+
+def evaluate_retriever(
+    *,
+    questions: list[dict[str, Any]],
+    passages: list[Passage],
+    questions_path: Path,
+    chunks_path: Path,
+    output_dir: Path,
+    retriever: Retriever,
+    retriever_name: str,
+    top_k: int,
+    recall_ks: tuple[int, ...],
+    run_metadata: dict[str, Any] | None = None,
+    index_build_latency_ms: float = 0.0,
+    print_summary: bool = True,
+) -> tuple[Path, Path]:
+    """Evaluate an already-built retriever and write standard artifacts."""
+    if not recall_ks:
+        raise ValueError("recall_ks must not be empty")
+    if top_k < max(recall_ks):
+        raise ValueError(f"top_k must be at least {max(recall_ks)}")
+    _validate_expected_documents(questions, passages)
+
+    effective_metadata = dict(run_metadata or {})
+    effective_metadata.update(
+        {
+            "retriever": retriever_name,
+            "top_k": top_k,
+        }
+    )
     records = [
         _retrieve_question(
             question,
             retriever=retriever,
-            run_metadata=run_metadata,
+            run_metadata=effective_metadata,
             recall_ks=recall_ks,
         )
         for question in questions
     ]
     summary = aggregate_retrieval_records(records, recall_ks=recall_ks)
     summary.update(
-        run_metadata
+        effective_metadata
         | {
             "schema_version": SCHEMA_VERSION,
             "question_count": len(questions),
@@ -284,7 +329,7 @@ def _run_metadata(
     if isinstance(retriever, HybridRetriever):
         metadata.update(
             {
-                "fusion": "langchain_ensemble_rrf",
+                "fusion": "weighted_rrf",
                 "component_retrievers": ["bm25", "dense"],
                 "component_candidate_k": retriever.candidate_k,
                 "weights": list(retriever.weights),

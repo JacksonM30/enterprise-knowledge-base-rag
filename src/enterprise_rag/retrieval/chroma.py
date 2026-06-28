@@ -17,6 +17,7 @@ from enterprise_rag.retrieval.embedding_inputs import (
 
 DEFAULT_CHROMA_COLLECTION = "enterprise_rag"
 DEFAULT_CHROMA_TOP_K = 20
+DEFAULT_CHROMA_INSERT_BATCH_SIZE = 5_000
 
 
 class ChromaDenseRetriever:
@@ -45,8 +46,11 @@ class ChromaDenseRetriever:
         collection_name: str = DEFAULT_CHROMA_COLLECTION,
         template_id: str = TITLE_CHUNK_TEXT_V1,
         top_k: int = DEFAULT_CHROMA_TOP_K,
+        insert_batch_size: int = DEFAULT_CHROMA_INSERT_BATCH_SIZE,
     ) -> ChromaDenseRetriever:
         """Create and populate a local persistent Chroma collection."""
+        if insert_batch_size <= 0:
+            raise ValueError("insert_batch_size must be positive")
         passages = chunk_store.passages()
         vectorstore = Chroma(
             collection_name=collection_name,
@@ -54,14 +58,18 @@ class ChromaDenseRetriever:
             persist_directory=str(persist_directory),
             collection_configuration={"hnsw": {"space": "cosine"}},
         )
-        vectorstore.add_texts(
-            texts=[
-                render_document_embedding_input(passage, template_id)
-                for passage in passages
-            ],
-            metadatas=[_filter_metadata(passage.metadata) for passage in passages],
-            ids=[passage.id for passage in passages],
-        )
+        for start in range(0, len(passages), insert_batch_size):
+            batch = passages[start : start + insert_batch_size]
+            vectorstore.add_texts(
+                texts=[
+                    render_document_embedding_input(passage, template_id)
+                    for passage in batch
+                ],
+                metadatas=[
+                    _filter_metadata(passage.metadata) for passage in batch
+                ],
+                ids=[passage.id for passage in batch],
+            )
         return cls(
             vectorstore=vectorstore,
             chunk_store=chunk_store,

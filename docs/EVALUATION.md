@@ -267,3 +267,23 @@ outputs/enterprise_rag/retrieval/hybrid_rrf_bm25_dense_v1/comparison_vs_dense.js
 This is implementation evidence over 75 documents, not the formal retriever
 selection. No alternate weights, candidate depths, or RRF constants were
 tuned.
+
+## Formal First-Stage Comparison
+
+The 2026-06-28 formal run compares all three methods over the same 36 core
+questions and 68,625 chunks. Each method completed without errors and retained
+exactly 20 ranked chunks per question.
+
+```text
+                              BM25      Dense      Hybrid
+mean document recall@20       0.5000    0.7778     0.7222
+Basic                         0.6316    0.9474     0.8947
+Semantic                      0.3333    0.5333     0.4667
+Intra-document reasoning      0.5000    1.0000     1.0000
+MRR                           0.3408    0.5530     0.4506
+```
+
+Dense fixes 12 BM25 questions and regresses on 2. Hybrid fixes no Dense
+question at top 20 and regresses on `qst_0128` and `qst_0221`. Dense is
+therefore selected as the V1 first-stage retriever. Full evidence is documented
+in `T-022_FORMAL_RETRIEVER_SELECTION.md`.
