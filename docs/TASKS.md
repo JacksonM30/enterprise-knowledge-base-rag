@@ -124,7 +124,7 @@ Do not:
 
 ### T-007: Generate answers with chunk citations
 
-Status: todo
+Status: in_progress
 Priority: P1
 Phase: 6
 Depends on: T-010
