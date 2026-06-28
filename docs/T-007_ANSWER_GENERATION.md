@@ -102,3 +102,39 @@
 - 不做 Prompt A/B、evidence summary、support status、chain-of-thought 或答案修复。
 - 不在生成阶段修改重复 chunks；其影响保留给 T-023 分析。
 - Gold labels 只供 Smoke 后人工核验和 T-023 使用，绝不进入模型 messages。
+
+## First Smoke Checkpoint (2026-06-28)
+
+The fixed five-question smoke run completed all provider calls but did not pass
+the full-run gate:
+
+- Four records passed structural and citation validation; `qst_0013` failed
+  citation validation because the model cited `chunk_0004`, which was in the
+  Dense top 20 but not the supplied reranked top five. No official export was
+  written.
+- The run used 7,899 total tokens. Mean generation latency was about 3.15
+  seconds and maximum latency was about 6.59 seconds.
+- `qst_0011` was a clean answer with direct support.
+- `qst_0016` confidently followed a plausible distractor and answered 90 days
+  while the missing gold document says 30 days. This remains a candidate-pool
+  retrieval failure, not a parser defect.
+- `qst_0183` answered the requested primary thresholds correctly but added
+  unrelated canary thresholds from a second document. This is a generation
+  focus/support bad case for later prompt review and T-023.
+- `qst_0327` correctly identified TGU and EU but could not provide the requested
+  Confluence path. The answer-bearing `chunk_0011` from the gold document was
+  absent from the Dense top 20, demonstrating that gold-document recall does
+  not guarantee answer-bearing chunk coverage.
+
+Artifacts:
+
+```text
+outputs/enterprise_rag/generation/formal_qwen3_8b_smoke_v1/results.jsonl
+outputs/enterprise_rag/generation/formal_qwen3_8b_smoke_v1/summary.json
+```
+
+Decision gate: do not run all 36 questions from this prompt checkpoint. First
+make one versioned prompt correction that reinforces the exact allowed citation
+IDs and asks the model not to add adjacent unrequested details, then run a new
+five-question smoke after explicit paid-call approval. Do not change retrieval,
+reranking, top five, or the two-track evaluation boundary as part of that fix.

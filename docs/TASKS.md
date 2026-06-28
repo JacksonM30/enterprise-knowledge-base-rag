@@ -134,6 +134,16 @@ Why now:
 - The final retrieval context is fixed and can support a reproducible answer
   loop.
 
+Current checkpoint:
+- The offline runner and validation suite are implemented in commit `64d9b2c`.
+- The first five-question smoke completed 4/5 valid records. `qst_0013`
+  produced an out-of-context citation ID, so no official export was written and
+  the 36-question run remains blocked.
+- Manual inspection also preserved one candidate-pool wrong answer
+  (`qst_0016`), one answer with unrequested distractor details (`qst_0183`),
+  and one missing answer-bearing chunk despite a gold-document hit
+  (`qst_0327`). See `T-007_ANSWER_GENERATION.md`.
+
 Done when:
 - All 36 core questions produce an answer and `cited_chunk_ids`.
 - The final top-five chunks are passed unchanged as generation context.
