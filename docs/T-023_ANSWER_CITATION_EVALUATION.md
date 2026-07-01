@@ -214,6 +214,11 @@ is preserved, but duplicate provider calls during the opaque retry cannot be
 ruled out. This affects cost accounting, not the saved metrics or artifact
 identity.
 
+Before the full run, the runner was fixed to atomically reserve the stage
+output directory after all local preflight checks and before the first judge
+call. A concurrent or repeated process now fails before any paid request. The
+complete repository suite passes 110 tests with this reservation boundary.
+
 Artifacts:
 
 ```text

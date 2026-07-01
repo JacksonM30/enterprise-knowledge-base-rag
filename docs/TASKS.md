@@ -200,6 +200,9 @@ Current checkpoint:
   forced-zero behavior for `qst_0190`. Three answers were judged correct;
   `qst_0016` remained wrong after the original gold documents were confirmed.
   These selected-sample metrics are integration evidence only.
+- The runner now atomically reserves `smoke/full` before the first judge call,
+  so a repeated process fails before spending on duplicate requests. The full
+  repository suite passes 110 tests with this fix.
 - The next gate is separate explicit approval for the complete 36-question GLM
   evaluation.
 

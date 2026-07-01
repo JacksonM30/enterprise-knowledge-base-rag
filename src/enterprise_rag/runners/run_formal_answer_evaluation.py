@@ -219,6 +219,13 @@ def run_formal_answer_evaluation(
 
     documents = _load_local_documents(manifest.get("documents"))
     active_judge = judge or GLM52Judge()
+    try:
+        stage_dir.mkdir()
+    except FileExistsError:
+        raise FileExistsError(
+            f"Evaluation stage directory already exists: {stage_dir}"
+        ) from None
+
     result = evaluate_answer_rows(
         answers=answers,
         questions=questions,
@@ -227,7 +234,6 @@ def run_formal_answer_evaluation(
         force_zero_question_ids={FORCE_ZERO_QUESTION_ID},
     )
 
-    stage_dir.mkdir(parents=True)
     results_path = stage_dir / "results.json"
     corrected_questions_path = stage_dir / "corrected_questions.jsonl"
     traces_path = stage_dir / "judge_traces.jsonl"
