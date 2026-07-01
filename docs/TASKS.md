@@ -194,8 +194,14 @@ Current checkpoint:
 - The complete repository suite passes 109 tests. A one-request live transport
   smoke confirmed default thinking, separate `reasoning_content` and final
   `content`, valid final JSON, request ID/usage capture, and no reasoning
-  persistence. No question evaluation has been sent; the next gate is explicit
-  approval for the fixed five-question paid smoke.
+  persistence.
+- The fixed five-question evaluation smoke passed with 24 error-free judge
+  traces, complete hash validation, no persisted reasoning, and the expected
+  forced-zero behavior for `qst_0190`. Three answers were judged correct;
+  `qst_0016` remained wrong after the original gold documents were confirmed.
+  These selected-sample metrics are integration evidence only.
+- The next gate is separate explicit approval for the complete 36-question GLM
+  evaluation.
 
 Done when:
 - The pinned EnterpriseRAG-Bench v1 evaluator is adapted only at the model

@@ -31,8 +31,9 @@ High in the web application, not described as human evaluation.
   and seven final-content chunks. The adapter returned valid final JSON,
   retained request ID and usage, and persisted no `reasoning_content`; provider
   usage reported 234 reasoning tokens.
-- No question evaluation has been sent. The next step remains explicit approval
-  before Section 4's fixed five-question paid smoke.
+- The fixed five-question evaluation smoke passed with 24 error-free judge
+  traces and complete artifact validation. The next step is separate explicit
+  approval before Section 5's complete 36-question evaluation.
 
 ## 1. Close T-007 and Commit
 
@@ -179,6 +180,50 @@ Smoke acceptance criteria:
 
 Commit the offline implementation checkpoint and obtain explicit approval
 before executing the paid smoke test.
+
+### Smoke Result (2026-07-02)
+
+The approved fixed smoke completed all five records and passed the integration
+gate. It produced 24 judge traces with no call or parser errors. Every trace has
+a request ID and usage record, no trace contains `reasoning_content`, all three
+artifact hashes match the run manifest, and `qst_0190` generated no judge call.
+
+| Question | Correct | Completeness | Document recall | Document status |
+| --- | ---: | ---: | ---: | --- |
+| `qst_0011` | yes | 100.00% | 100.00% | document set matches |
+| `qst_0013` | yes | 60.00% | 100.00% | document set matches |
+| `qst_0016` | no | 0.00% | 0.00% | original gold confirmed |
+| `qst_0183` | yes | 83.33% | 100.00% | document set matches |
+| `qst_0190` | no | 0.00% | 0.00% | forced pipeline-failure zero |
+
+Aggregate correctness is `60.00%`, mean completeness is `48.67%`, mean
+document recall is `60.00%`, mean invalid extra documents is `0.20`, and the
+derived correctness-completeness product is `29.20%`. These values describe a
+deliberately selected five-question integration sample and are not the formal
+answer-quality estimate.
+
+For `qst_0016`, the first document-consensus run classified both the 30-day
+gold document and 90-day candidate as valid. The second run classified the
+candidate invalid and exactly confirmed the original gold set, triggering the
+pinned evaluator's documented early exit without a third run. No question
+changed its original gold labels in this smoke.
+
+The command was retried after the login/conda wrapper returned no final stdout
+and artifacts were not initially visible. One complete official artifact set
+is preserved, but duplicate provider calls during the opaque retry cannot be
+ruled out. This affects cost accounting, not the saved metrics or artifact
+identity.
+
+Artifacts:
+
+```text
+outputs/enterprise_rag/evaluation/formal_glm52_v1/smoke/results.json
+outputs/enterprise_rag/evaluation/formal_glm52_v1/smoke/corrected_questions.jsonl
+outputs/enterprise_rag/evaluation/formal_glm52_v1/smoke/judge_traces.jsonl
+outputs/enterprise_rag/evaluation/formal_glm52_v1/smoke/run_manifest.json
+```
+
+The next gate is separate approval for Section 5's complete 36-question run.
 
 ## 5. Run the 36-Question Formal Evaluation
 

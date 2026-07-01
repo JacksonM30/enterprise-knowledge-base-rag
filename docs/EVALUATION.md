@@ -83,6 +83,28 @@ quality and whether cited chunks support answer claims. It covers all 36
 records and preserves disagreements with GLM. This is second-model review, not
 human evaluation and not part of the reproducible automatic metric.
 
+### Formal Answer-Evaluation Smoke
+
+The fixed five-question GLM-5.2 smoke passed its integration gate on
+2026-07-02. All five records remained in the denominator, 24 judge traces
+completed without errors, and `qst_0190` was forced to zero without a judge
+call. No internal reasoning was persisted.
+
+```text
+                              Correct   Completeness   Document recall
+qst_0011                        yes        100.00%          100.00%
+qst_0013                        yes         60.00%          100.00%
+qst_0016                         no          0.00%            0.00%
+qst_0183                        yes         83.33%          100.00%
+qst_0190                         no          0.00%            0.00%
+
+selected-sample aggregate       60.00%      48.67%           60.00%
+```
+
+This sample deliberately covers easy, multi-fact, distractor, complex, and
+pipeline-failure behavior. Its aggregate is not the formal quality estimate;
+that requires the complete 36-question run.
+
 For the expanded set, automatic evaluation covers all answers. The second-model
 review scope is decided after the 36-question core workflow is complete.
 
