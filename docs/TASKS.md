@@ -191,9 +191,11 @@ Current checkpoint:
   evaluator adaptation, formal runner, and four boundary tests are implemented.
 - Offline preparation produced 36 unique answer rows, one forced-zero failure,
   and a verified 55-document source map.
-- The complete repository suite passes 109 tests. No GLM evaluation request has
-  been sent; the next gate is explicit approval for the fixed five-question
-  paid smoke.
+- The complete repository suite passes 109 tests. A one-request live transport
+  smoke confirmed default thinking, separate `reasoning_content` and final
+  `content`, valid final JSON, request ID/usage capture, and no reasoning
+  persistence. No question evaluation has been sent; the next gate is explicit
+  approval for the fixed five-question paid smoke.
 
 Done when:
 - The pinned EnterpriseRAG-Bench v1 evaluator is adapted only at the model

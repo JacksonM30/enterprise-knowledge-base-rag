@@ -60,7 +60,9 @@ errors. T-010 is complete. T-007 then completed all 36 generation calls: 35
 records are structurally valid, while `qst_0190` is preserved as one explicit
 format failure. T-023 answer and citation evaluation is the current gate. Its
 offline evaluator, GLM transport, four boundary tests, and 36-row input are
-prepared; no paid judge request has been sent. The next controlled action is
+prepared. A one-request live transport smoke confirmed that GLM-5.2 returns
+separate thinking and final-content streams and that internal reasoning is not
+persisted. No question evaluation has been sent. The next controlled action is
 the approved five-question GLM smoke.
 
 ## Phase 1: Foundation Checkpoint

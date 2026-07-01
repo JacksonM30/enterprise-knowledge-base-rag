@@ -24,9 +24,15 @@ High in the web application, not described as human evaluation.
 - Offline preparation produced 36 unique answer rows, one forced-zero failure,
   and a verified 55-document source map under
   `outputs/enterprise_rag/evaluation/formal_glm52_v1/`.
-- The complete repository suite passes 109 tests. No GLM-5.2 request has been
-  sent. The next step is to commit this offline checkpoint and obtain explicit
-  approval before Section 4's paid smoke.
+- The complete repository suite passes 109 tests, and the offline checkpoint is
+  committed as `6c89d2f`.
+- A one-request live transport smoke passed on 2026-07-02 using the supplied
+  GLM-5.2 endpoint. The stream contained 37 reasoning chunks (789 characters)
+  and seven final-content chunks. The adapter returned valid final JSON,
+  retained request ID and usage, and persisted no `reasoning_content`; provider
+  usage reported 234 reasoning tokens.
+- No question evaluation has been sent. The next step remains explicit approval
+  before Section 4's fixed five-question paid smoke.
 
 ## 1. Close T-007 and Commit
 
