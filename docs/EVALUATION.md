@@ -81,7 +81,8 @@ denominator.
 The second track uses GPT-5.5 High in the web application to review answer
 quality and whether cited chunks support answer claims. It covers all 36
 records and preserves disagreements with GLM. This is second-model review, not
-human evaluation and not part of the reproducible automatic metric.
+human evaluation and not part of the reproducible automatic metric. The core
+review completed on 2026-07-02.
 
 ### Formal Answer-Evaluation Smoke
 
@@ -104,6 +105,116 @@ selected-sample aggregate       60.00%      48.67%           60.00%
 This sample deliberately covers easy, multi-fact, distractor, complex, and
 pipeline-failure behavior. Its aggregate is not the formal quality estimate;
 that requires the complete 36-question run.
+
+### Formal Answer-Evaluation Result
+
+The complete core evaluation finished on 2026-07-02 with all 36 questions in
+the denominator:
+
+| Type | Count | Correctness | Completeness | Document recall |
+| --- | ---: | ---: | ---: | ---: |
+| Basic | 19 | 73.68% | 68.83% | 78.95% |
+| Semantic | 15 | 20.00% | 25.49% | 33.33% |
+| Intra-document reasoning | 2 | 0.00% | 75.00% | 100.00% |
+| **Overall** | **36** | **47.22%** | **51.11%** | **61.11%** |
+
+Mean invalid extra documents is `0.44`; the derived
+correctness-completeness product is `24.14%`. Two questions were corrected and
+`qst_0190` remained an explicit zero-scored pipeline failure. The run produced
+202 error-free judge traces, all first-attempt responses, with no persisted
+internal reasoning.
+
+All 17 correct answers have positive document recall. Fourteen zero-recall
+questions are incorrect, while five positive-recall questions remain wrong.
+The latter group (`qst_0117`, `qst_0248`, `qst_0259`, `qst_0327`, and
+`qst_0338`) separates document coverage from generation/evidence-selection
+quality and is examined in the second-model and targeted analyses below.
+
+This result is labeled **EnterpriseRAG-Bench v1 rubric / GLM-5.2 judge**. It is
+not an official leaderboard score and remains separate from the GPT-5.5 High
+second-model review below.
+
+### GPT-5.5 High Second-Model Review
+
+The web review returned 36 unique, sorted records and preserved the explicit
+`qst_0190` generation-format failure. Its raw artifact is stored at:
+
+```text
+outputs/enterprise_rag/evaluation/formal_glm52_v1/gpt55_web_review/results.jsonl
+```
+
+The artifact SHA-256 is
+`cedb855d78213dcd5369bc96f3eeddb08e998c3b3cd6c5b24c578952284ad509`.
+Every one of the 49 generated `cited_chunk_ids` has exactly one corresponding
+review entry.
+
+| Review measure | Result |
+| --- | ---: |
+| GPT answer correctness | 44.44% (16/36) |
+| GPT mean completeness | 54.53% |
+| GLM/GPT correctness agreement | 97.22% (35/36) |
+| Exact completeness agreement | 75.00% (27/36) |
+| Supported citations | 89.80% (44/49) |
+| Explicit substantive disagreements | 6/36 |
+
+The only correctness disagreement is `qst_0128`: GLM accepts an answer that
+mixes several business-hours policies, while GPT rejects it as materially
+conflicting and incomplete. Both judges reject `qst_0338`; its disagreement is
+that GLM assigns `100%` completeness despite the missing rollout coordination
+contact. The other four explicit disagreements (`qst_0013`, `qst_0118`,
+`qst_0248`, and `qst_0259`) are completeness calibration differences. Across
+all questions, GPT mean completeness is `3.41` percentage points higher than
+GLM.
+
+Citation support is a faithfulness check, not an answer-correctness metric. A
+chunk may support an answer copied from the wrong or conflicting document. The
+five unsupported citation judgments occur in `qst_0035`, `qst_0128`,
+`qst_0327`, and `qst_0338`.
+
+Two raw review fields require caution. GPT set `gold_correction_justified=true`
+for ten questions where GLM attempted no correction, contrary to the review
+schema; only the values for the actually corrected `qst_0128` and `qst_0248`
+are interpretable. `unsupported_answer_claims` also mixes unsupported positive
+claims with omitted facts, so it is not reported as a hallucination rate. The
+raw artifact remains unchanged.
+
+### Targeted Semantic and Chunk-Level Analysis
+
+The 15 Semantic questions show the following evidence funnel:
+
+```text
+15 Semantic questions
+-> Dense top 20 contains a gold document: 8
+-> Reranked top 5 contains a gold document: 7
+-> Generated answer cites a gold document: 5
+-> Final answer is correct: 3
+```
+
+Seven questions are Dense candidate-pool misses, `qst_0221` loses its gold
+document during reranking, and `qst_0210` plus `qst_0236` retain a gold document
+without retaining an answer-bearing chunk. `qst_0248` and `qst_0259` cite a
+gold document but remain wrong. BM25 separately recovers `qst_0222` and
+`qst_0234`, so a Dense/BM25 candidate union could raise Semantic candidate
+document coverage from 8/15 to 10/15 before reranking; this is a hypothesis,
+not a completed reranking experiment.
+
+The five positive-document-recall but incorrect answers are mostly chunk-level
+evidence failures:
+
+- `qst_0117`: the cited continuation chunk omits the adjacent Alpha milestone
+  definition.
+- `qst_0248`: the answer covers most approval roles, while the corrected-gold
+  committee requirement remains a judge-sensitive boundary.
+- `qst_0259`: a conflicting near-duplicate outranks the gold answer-bearing
+  chunks and adds `checksums.sha256` as mandatory.
+- `qst_0327`: several chunks from the gold document are present, but the exact
+  Confluence path chunk is absent.
+- `qst_0338`: the owner chunk is present, but the adjacent contact-channel
+  chunk is absent; GLM's completeness facts also miss this requirement.
+
+These cases support bounded neighbor expansion and document-local secondary
+search as future experiments. They do not yet justify changing chunk size or
+rebuilding the embedding index.
 
 For the expanded set, automatic evaluation covers all answers. The second-model
 review scope is decided after the 36-question core workflow is complete.

@@ -149,6 +149,57 @@ Confluence. This is still a Confluence-subset evaluation, not a full
 500K-document or mixed-source benchmark run. See
 [CONFLUENCE_V1.md](CONFLUENCE_V1.md).
 
+## Confluence Question Coverage and Mixed-Source Cost
+
+The pinned 500-question revision divides by Confluence dependency as follows:
+
+```text
+Confluence-only questions                 64
+Confluence plus one or more other sources 50
+Questions with no Confluence dependency  386
+```
+
+The 64 Confluence-only questions are the complete V1 answer scope, not a
+64-document fixture. Retrieval still runs over all 5,189 Confluence documents
+and 68,625 formal chunks. The 36-question core is followed by 28 questions that
+introduce more complex behavior. Across all 64, the type distribution is:
+
+| Question type | Count |
+| --- | ---: |
+| Basic | 19 |
+| Semantic | 15 |
+| Completeness | 11 |
+| Constrained | 11 |
+| Miscellaneous | 3 |
+| Intra-document reasoning | 2 |
+| Project related | 2 |
+| Conflicting info | 1 |
+
+The additional 50 questions that mention Confluence are not ordinary extra QA
+rows. They all require at least one other source: Jira appears in 26 questions,
+Slack in 16, GitHub in 13, Google Drive in 12, Linear in 11, Gmail in 9, and
+Fireflies in 3. Their types are 28 Project Related, 13 Conflicting Info, 5
+Constrained, and 4 Completeness. Every question has 2-9 expected documents;
+five require nine expected documents.
+
+Answering all 50 against realistic retrieval competition would therefore
+require seven new source contracts and nearly the entire released corpus:
+approximately 497,000 documents when combined with Confluence. It would also
+invalidate the fixed reranked top-five generation contract for questions that
+need evidence from more than five documents. A full mixed-source expansion must
+revisit source-specific parsing and metadata, index scale, cross-source score
+behavior, dynamic context sizing, multi-document completeness, conflict
+handling, and question-type-specific evaluation.
+
+A question-centered mixed-source corpus containing gold documents and
+controlled distractors can remain useful as an engineering fixture, but it
+must not be described as full-benchmark retrieval. For V1, completing and
+reviewing all 64 Confluence-only questions is stronger than partially answering
+the 50 mixed-source questions without their required corpora. A later V2 may
+add a bounded structured source such as Jira, or Jira plus GitHub, before
+considering high-volume Slack and Gmail ingestion. This is a direction, not an
+active V1 task or accepted V2 commitment.
+
 ## Pinned V1 Revision
 
 The formal project input is now pinned to GitHub release `v1.0.0`, whose tag

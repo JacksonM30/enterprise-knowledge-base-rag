@@ -32,8 +32,12 @@ High in the web application, not described as human evaluation.
   retained request ID and usage, and persisted no `reasoning_content`; provider
   usage reported 234 reasoning tokens.
 - The fixed five-question evaluation smoke passed with 24 error-free judge
-  traces and complete artifact validation. The next step is separate explicit
-  approval before Section 5's complete 36-question evaluation.
+  traces and complete artifact validation.
+- The approved complete evaluation then finished all 36 questions with 202
+  error-free judge traces.
+- GPT-5.5 High then completed Section 6's separate 36-record citation and final
+  review. All 49 generated citations were inspected, 44 were supported, and
+  GLM/GPT correctness agreed on 35/36 questions. T-023 is complete.
 
 ## 1. Close T-007 and Commit
 
@@ -228,7 +232,7 @@ outputs/enterprise_rag/evaluation/formal_glm52_v1/smoke/judge_traces.jsonl
 outputs/enterprise_rag/evaluation/formal_glm52_v1/smoke/run_manifest.json
 ```
 
-The next gate is separate approval for Section 5's complete 36-question run.
+This gate was completed before Section 5's separately approved formal run.
 
 ## 5. Run the 36-Question Formal Evaluation
 
@@ -275,6 +279,65 @@ artifacts but do not emphasize it in the result report. If all retries for a
 judge operation fail, preserve the error and score that operation as zero; do
 not remove the question from the denominator.
 
+### Formal Result (2026-07-02)
+
+The approved complete run evaluated all 36 questions and passed every artifact
+integrity check:
+
+```text
+average correctness                  47.22% (17/36)
+average completeness                 51.11%
+average corrected document recall    61.11%
+average original-gold recall          61.11%
+average invalid extra documents        0.44
+correctness-completeness product      24.14%
+corrected questions                       2
+pipeline failures                         1
+```
+
+The run produced 202 judge traces. Every call succeeded on its first attempt,
+all traces contain request ID and usage, none contains `reasoning_content`, and
+the result, corrected-question, and trace hashes match `run_manifest.json`.
+Total provider usage was 310,377 tokens, including 116,099 reported reasoning
+tokens. `qst_0190` remained in the denominator with zero metrics and no judge
+call.
+
+By question type:
+
+| Type | Count | Correctness | Completeness | Document recall |
+| --- | ---: | ---: | ---: | ---: |
+| Basic | 19 | 73.68% | 68.83% | 78.95% |
+| Semantic | 15 | 20.00% | 25.49% | 33.33% |
+| Intra-document reasoning | 2 | 0.00% | 75.00% | 100.00% |
+
+Retrieval/citation-document coverage strongly separates outcomes: all 17
+correct answers have positive document recall, while all 14 questions with zero
+recall are incorrect. Five additional questions have positive recall but remain
+incorrect: `qst_0117`, `qst_0248`, `qst_0259`, `qst_0327`, and `qst_0338`.
+These are generation, evidence-selection, or gold-rubric review cases rather
+than first-stage document misses.
+
+Document correction changed two questions:
+
+- `qst_0128` retained its original gold answer but added two valid candidate
+  documents to the expected set.
+- `qst_0248` added one valid candidate document and expanded the gold answer to
+  require People Ops, Finance, and hiring committee approval in addition to the
+  original Hiring Manager and HRBP requirements.
+
+Six generated responses are unsupported answers, including the preserved
+`qst_0190` format failure. This GLM result was subsequently checked by the
+separate GPT-5.5 High review documented in Section 6.
+
+Artifacts:
+
+```text
+outputs/enterprise_rag/evaluation/formal_glm52_v1/full/results.json
+outputs/enterprise_rag/evaluation/formal_glm52_v1/full/corrected_questions.jsonl
+outputs/enterprise_rag/evaluation/formal_glm52_v1/full/judge_traces.jsonl
+outputs/enterprise_rag/evaluation/formal_glm52_v1/full/run_manifest.json
+```
+
 ## 6. GPT-5.5 High Citation and Final Review
 
 Do not implement a GLM citation-support judge or a manual review interface.
@@ -311,6 +374,78 @@ T-023 is complete when the reproducible GLM evaluation and the GPT web review
 both cover all 36 records, all pipeline errors remain explicit, and GLM/GPT
 disagreements are inspectable. Report the GPT review separately from the GLM
 automatic metrics.
+
+### Second-Model Result (2026-07-02)
+
+GPT-5.5 High returned 36 unique, sorted JSONL records and preserved
+`qst_0190` as `generation_format_failure`. The raw response is stored unchanged
+at:
+
+```text
+outputs/enterprise_rag/evaluation/formal_glm52_v1/gpt55_web_review/results.jsonl
+```
+
+Its SHA-256 is
+`cedb855d78213dcd5369bc96f3eeddb08e998c3b3cd6c5b24c578952284ad509`.
+The review covers all 49 generation citations exactly once.
+
+```text
+GPT answer correctness             44.44% (16/36)
+GPT mean completeness              54.53%
+GLM/GPT correctness agreement      97.22% (35/36)
+exact completeness agreement       75.00% (27/36)
+supported citations                89.80% (44/49)
+substantive disagreement records        6
+```
+
+The six explicit disagreements have three meanings:
+
+- `qst_0013`, `qst_0118`, `qst_0248`, and `qst_0259` keep the same correctness
+  verdict but receive higher completeness from GPT.
+- `qst_0128` is the only correctness disagreement. GPT rejects the mixture of
+  conflicting business-hours policies that GLM accepted.
+- `qst_0338` is incorrect under both judges, but GPT lowers completeness from
+  GLM's `100%` to `67%` because the rollout coordination contact is missing.
+
+The 44/49 citation-support result does not imply high answer correctness. Many
+wrong answers faithfully cite a wrong-version, near-duplicate, or otherwise
+mis-scoped document. The five unsupported citation judgments occur across
+`qst_0035`, `qst_0128`, `qst_0327`, and `qst_0338`.
+
+The raw output contains one schema-quality issue: GPT wrote
+`gold_correction_justified=true` for ten questions where GLM attempted no
+correction, although the prompt required `null`. Preserve the raw file, ignore
+those ten values, and interpret this field only for corrected `qst_0128` and
+`qst_0248`. Do not aggregate `unsupported_answer_claims` as hallucination rate;
+the field mixes unsupported assertions with omitted answer facts.
+
+### Targeted Bad-Case Findings
+
+Semantic evidence narrows sharply across the pipeline:
+
+```text
+15 questions -> Dense gold document 8 -> reranked gold document 7
+             -> cited gold document 5 -> correct answer 3
+```
+
+- Seven Semantic questions miss the gold document in Dense top 20.
+- `qst_0221` has a Dense candidate but loses it during reranking.
+- `qst_0210` and `qst_0236` retain a gold document but not the answer-bearing
+  chunk.
+- `qst_0248` and `qst_0259` cite a gold document but remain incorrect.
+- BM25 recovers two Dense misses (`qst_0222`, `qst_0234`), making a
+  Dense/BM25 candidate union a bounded follow-up hypothesis.
+
+The five positive-recall incorrect cases further separate document recall from
+usable evidence: `qst_0117` and `qst_0338` miss adjacent answer chunks;
+`qst_0259` follows a conflicting near-duplicate while answer-bearing gold
+chunks are absent; `qst_0327` retrieves the right document but not its exact
+path chunk; and `qst_0248` remains sensitive to corrected-gold interpretation.
+Neighbor expansion and document-local secondary retrieval are therefore more
+direct follow-up experiments than changing chunk size or rebuilding embeddings.
+
+All T-023 completion conditions are now met. Its automatic GLM result and GPT
+second-model result remain separately labeled.
 
 ## Test Plan
 
