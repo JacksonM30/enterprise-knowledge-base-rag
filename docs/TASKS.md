@@ -175,7 +175,7 @@ Do not:
 
 ### T-023: Evaluate answers and citations with two tracks
 
-Status: in_progress
+Status: done
 Priority: P1
 Phase: 6
 Depends on: T-007
@@ -191,7 +191,7 @@ Current checkpoint:
   evaluator adaptation, formal runner, and four boundary tests are implemented.
 - Offline preparation produced 36 unique answer rows, one forced-zero failure,
   and a verified 55-document source map.
-- The complete repository suite passes 109 tests. A one-request live transport
+- The complete repository suite passes 110 tests. A one-request live transport
   smoke confirmed default thinking, separate `reasoning_content` and final
   `content`, valid final JSON, request ID/usage capture, and no reasoning
   persistence.
@@ -203,8 +203,16 @@ Current checkpoint:
 - The runner now atomically reserves `smoke/full` before the first judge call,
   so a repeated process fails before spending on duplicate requests. The full
   repository suite passes 110 tests with this fix.
-- The next gate is separate explicit approval for the complete 36-question GLM
-  evaluation.
+- The complete 36-question GLM evaluation finished with correctness `47.22%`,
+  completeness `51.11%`, document recall `61.11%`, two corrected questions,
+  one preserved pipeline failure, and 202 error-free judge traces. All artifact
+  hashes match and no reasoning content was persisted.
+- GPT-5.5 High completed the separate 36-record citation/final review. It
+  judged 16/36 answers correct, assigned mean completeness `54.53%`, reviewed
+  all 49 generated citations, and marked 44 as supported.
+- GPT and GLM agree on answer correctness for 35/36 questions. The only
+  correctness disagreement is `qst_0128`; `qst_0338` instead exposes a GLM
+  completeness inconsistency. T-023 is complete.
 
 Done when:
 - The pinned EnterpriseRAG-Bench v1 evaluator is adapted only at the model
@@ -227,17 +235,54 @@ Do not:
   evidence.
 - Do not report unsupported aggregate accuracy.
 
-### T-024: Expand retrieval to all Confluence-only questions
+### T-028: Prepare Resume Release V0
 
-Status: todo
-Priority: P2
-Phase: 7
+Status: done
+Priority: P0
+Phase: public release
 Depends on: T-023
 Plan required: yes
 
 Why now:
-- The core single-gold loop is stable, so all remaining Confluence-only
-  questions can be added without contaminating the core comparison.
+- The first priority is a GitHub link and resume-ready project description, not
+  another paid experiment.
+
+Result:
+- README now defaults to Chinese and links to a separate English version.
+- The public project story emphasizes the implemented enterprise RAG pipeline:
+  full Confluence corpus, audited chunks, Chroma Dense retrieval, reranking,
+  answer generation, citation tracing, and layered evaluation.
+- Retrieval metrics are explicitly labeled as document-level recall.
+- Low answer correctness is kept as an evaluation result and limitation, not as
+  the primary project headline.
+- FastAPI, Docker, Query Rewrite, HyDE, and expanded question coverage are
+  recorded as future work rather than implemented capabilities.
+- Validation passed with 116 unit tests, `compileall`, `git diff --check`, and
+  a light secret scan.
+
+Done when:
+- README is accurate for GitHub visitors.
+- ROADMAP and TASKS no longer imply T-024/T-027 block the first resume release.
+- Portfolio wording gives concise resume and interview positioning.
+- Tests and repository checks pass before commit.
+
+Do not:
+- Do not claim FastAPI, Docker, upload, ACL, frontend, Query Rewrite, HyDE, or
+  full EnterpriseRAG-Bench coverage as implemented.
+- Do not present project metrics as official leaderboard results.
+
+### T-024: Expand retrieval to all Confluence-only questions
+
+Status: todo
+Priority: P3
+Phase: 7
+Depends on: T-023
+Plan required: yes
+
+Why later:
+- The core single-gold loop is stable, but expanding to the remaining
+  Confluence-only questions is a multi-document evaluation extension. It is not
+  required for the first resume/GitHub release.
 
 Done when:
 - Every question in the pinned revision whose `source_types` is exactly
@@ -254,14 +299,15 @@ Do not:
 ### T-027: Answer all remaining Confluence-only questions
 
 Status: todo
-Priority: P2
+Priority: P3
 Phase: 7
 Depends on: T-023, T-024
 Plan required: yes
 
-Why now:
-- The 36-question core validates the answer and citation workflow, but V1 is
-  intended to answer the complete Confluence-only question set.
+Why later:
+- The 36-question core validates the answer and citation workflow. Answering
+  the remaining Confluence-only questions is useful, but it should not delay
+  the first public project link.
 
 Done when:
 - Every remaining Confluence-only question produces an answer artifact or an
@@ -281,7 +327,7 @@ Do not:
 ### T-025: Add the read-only FastAPI
 
 Status: todo
-Priority: P2
+Priority: P1
 Phase: 8
 Depends on: T-023
 Plan required: yes
@@ -305,11 +351,12 @@ Do not:
 Status: todo
 Priority: P2
 Phase: 8
-Depends on: T-025, T-027
+Depends on: T-025
 Plan required: yes
 
 Why now:
-- The implementation and evaluation need a concise, verifiable presentation.
+- After the README release checkpoint, the highest-value portfolio evidence is
+  an API-backed demo surface and architecture/demo screenshots.
 
 Done when:
 - README includes setup, architecture, reproducible commands, results, claim

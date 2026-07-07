@@ -64,8 +64,18 @@ prepared. A one-request live transport smoke confirmed that GLM-5.2 returns
 separate thinking and final-content streams and that internal reasoning is not
 persisted. The fixed five-question GLM evaluation smoke then completed with 24
 error-free judge traces, valid artifact hashes, and expected forced-zero
-handling for `qst_0190`. T-023 remains active; the next controlled action is a
-separately approved complete 36-question evaluation.
+handling for `qst_0190`. The complete 36-question run then reached correctness
+`47.22%`, completeness `51.11%`, and document recall `61.11%`, with two gold
+corrections, one preserved pipeline failure, and 202 error-free traces. T-023
+then completed its GPT-5.5 High second-model review over all 36 records. The
+review covered all 49 generated citations, found 44 supported, and agreed with
+GLM correctness on 35/36 questions. T-023 and Phase 6 are complete.
+
+The current short-term priority is **Resume Release V0**: make the repository
+accurate and readable for GitHub and internship applications before adding more
+experiments. T-024/T-027 remain useful future multi-document evaluation work,
+but they no longer block the first public project link. T-025 FastAPI is the
+next highest-value engineering addition after this release checkpoint.
 
 ## Phase 1: Foundation Checkpoint
 
@@ -149,7 +159,24 @@ Exit gate:
 - Automatic and second-model results remain separately labeled; neither is
   presented as human evaluation or an official leaderboard score.
 
+## Resume Release V0: Public Project Readiness
+
+Goal:
+- Make the repository suitable for a GitHub link and resume discussion.
+- Present completed retrieval, reranking, generation, citation, and evaluation
+  work without overstating unimplemented API or production features.
+
+Exit gate:
+- README is accurate, defaults to Chinese, and links to an English version.
+- Portfolio wording distinguishes implemented evidence, limitations, and next
+  steps.
+- FastAPI, Docker, Query Rewrite, HyDE, and expanded question coverage are
+  described only as future work.
+
 ## Phase 7: Complete Confluence Question Coverage
+
+Status:
+- Optional future extension after Resume Release V0.
 
 Goal:
 - Select every remaining question whose `source_types` is exactly Confluence.
@@ -166,6 +193,9 @@ Exit gate:
 - Mixed-source questions remain explicitly excluded.
 
 ## Phase 8: Read-Only API and Portfolio
+
+Status:
+- Next engineering phase after the public README/release cleanup.
 
 Goal:
 - Serve the fixed corpus and selected pipeline through FastAPI.
